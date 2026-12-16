@@ -23,7 +23,7 @@ on:
   # store. Caches saved on main are visible to every PR; a PR's own are not.
   push:
     branches: [main]
-    paths: ["typescript/**", "scripts/pr-checks/**"]
+    paths: ["typescript/**", "scripts/pr-checks/**", ".github/workflows/pr-checks.yml"]
 
 permissions:
   contents: read
