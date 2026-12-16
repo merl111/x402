@@ -160,9 +160,16 @@ jobs:
         with:
           path: x402
           persist-credentials: false
+      # The checker under the same path as in the analyze job: actions/cache
+      # only restores a cache saved for the same path.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: trusted
+          sparse-checkout: scripts/pr-checks
+          persist-credentials: false
       - name: Skip when main has no checker
         id: has
-        run: test -f x402/scripts/pr-checks/package.json && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT"
+        run: test -f trusted/scripts/pr-checks/package.json && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT"
       - if: steps.has.outputs.ok == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -171,14 +178,14 @@ jobs:
         if: steps.has.outputs.ok == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: x402/scripts/pr-checks/.work/api-ts-cache
+          path: trusted/scripts/pr-checks/.work/api-ts-cache
           key: api-ts-main-${{ github.sha }}
           restore-keys: api-ts-main-
       - name: Set up pnpm (version from package.json)
         if: steps.has.outputs.ok == 'true'
         uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
         with:
-          package_json_file: x402/scripts/pr-checks/package.json
+          package_json_file: trusted/scripts/pr-checks/package.json
       - name: Find the pnpm store
         if: steps.has.outputs.ok == 'true'
         id: store
@@ -188,14 +195,14 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.store.outputs.path }}
-          key: pnpm-store-main-${{ hashFiles('x402/typescript/pnpm-lock.yaml', 'x402/scripts/pr-checks/pnpm-lock.yaml') }}
+          key: pnpm-store-main-${{ hashFiles('x402/typescript/pnpm-lock.yaml', 'trusted/scripts/pr-checks/pnpm-lock.yaml') }}
           restore-keys: pnpm-store-main-
       - name: Install the checker
         if: steps.has.outputs.ok == 'true'
-        working-directory: x402/scripts/pr-checks
+        working-directory: trusted/scripts/pr-checks
         run: pnpm install --frozen-lockfile --ignore-scripts
       - name: Build base-side API reports for every package
         if: steps.has.outputs.ok == 'true'
-        working-directory: x402/scripts/pr-checks
+        working-directory: trusted/scripts/pr-checks
         # Packages whose sources didn't change since the last run come from the cache.
         run: npx tsx src/cli.ts --warm-ts-cache --repo "$GITHUB_WORKSPACE/x402" --base HEAD
