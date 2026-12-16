@@ -10,12 +10,12 @@
  *     misses an entry point falls back to it on its own.
  *   - Base and head are prepared at the same time.
  *   - API Extractor runs once per package and side for all entry points.
- *   - Base reports are cached by the git tree of `typescript/` at the base
- *     commit, so a batch over PRs that share a merge base builds base once.
+ *   - Base reports are cached per package (see BaseCache), and CI fills the
+ *     cache on every push to main, so a PR usually builds only its own side.
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os, { availableParallelism, totalmem } from "node:os";
 import path from "node:path";
 import picomatch from "picomatch";
@@ -510,35 +510,133 @@ async function apiReportsNow(ctx: ApiContext, pkgAbs: string, ents: Record<strin
 // ------------------------------------------------------------------ base cache
 
 /** Base-side reports, keyed by the git tree of typescript/ at the base commit, the package and the build mode. */
+/**
+ * Base-side reports, one file per package, keyed by what can change the
+ * package's declarations: the git trees of the package and of every workspace
+ * package it depends on, the files at the top of `typescript/` (lockfile,
+ * shared tsconfig), the build mode and this check's own code. A merge to main
+ * that doesn't touch a package keeps its entry valid, so a PR on an older
+ * base still hits it, and CI fills the cache on every push to main
+ * (warmTsCache).
+ */
 class BaseCache {
   private dir: string;
-  private key: string | undefined;
-  constructor(ctx: ApiContext) {
+  private keys = new Map<string, string | undefined>();
+  private common: string | undefined;
+  private ws: Map<string, { name: string; dir: string; pj: any; tree: string }> | undefined;
+  constructor(private ctx: ApiContext) {
     this.dir = path.join(ctx.toolRoot, ".work", "api-ts-cache");
-    const r = run("git", ["-C", ctx.repo, "rev-parse", `${ctx.baseSha}:${ctx.config.api.tsRoot}`]);
-    if (r.code === 0) {
-      const h = createHash("sha256").update(r.stdout.trim()).update(process.env.PR_CHECKS_TS_BUILD ?? "fast");
-      // A changed report script or check invalidates the cache.
-      for (const f of ["scripts/api-report.ts", "src/checks/api/ts.ts"]) h.update(readFileSync(path.join(ctx.toolRoot, f)));
-      this.key = h.digest("hex").slice(0, 20);
+    const root = ctx.config.api.tsRoot;
+    const top = run("git", ["-C", ctx.repo, "ls-tree", `${ctx.baseSha}:${root}`]);
+    if (top.code !== 0) return;
+    const h = createHash("sha256").update(process.env.PR_CHECKS_TS_BUILD ?? "fast");
+    // Top-level files only; packages/ is covered per package below.
+    for (const l of top.stdout.split("\n")) if (/^\d+ blob /.test(l)) h.update(l);
+    for (const f of ["scripts/api-report.ts", "src/checks/api/ts.ts"]) h.update(readFileSync(path.join(ctx.toolRoot, f)));
+    this.common = h.digest("hex");
+    this.ws = gitWorkspace(ctx.repo, ctx.baseSha, root);
+  }
+  private key(p: TsPackage): string | undefined {
+    if (this.keys.has(p.dir)) return this.keys.get(p.dir);
+    let k: string | undefined;
+    if (this.common && this.ws) {
+      const byName = new Map([...this.ws.values()].map(w => [w.name, w]));
+      const deps = closure(byName, [p.name]);
+      const h = createHash("sha256").update(this.common).update(p.dir);
+      for (const n of deps) h.update(`${n}:${byName.get(n)!.tree}`);
+      // A package not in the workspace listing (unusual layout): its own tree only.
+      if (!deps.length) h.update(run("git", ["-C", this.ctx.repo, "rev-parse", `${this.ctx.baseSha}:${p.dir}`]).stdout.trim());
+      k = h.digest("hex").slice(0, 20);
     }
+    this.keys.set(p.dir, k);
+    return k;
+  }
+  private slug(p: TsPackage) {
+    return p.dir.replace(/[^A-Za-z0-9]+/g, "_");
   }
   private file(p: TsPackage) {
-    return path.join(this.dir, `${this.key}-${p.dir.replace(/[^A-Za-z0-9]+/g, "_")}.json`);
+    const k = this.key(p);
+    return k ? path.join(this.dir, `${this.slug(p)}-${k}.json`) : undefined;
   }
   get(p: TsPackage): Reports | undefined {
-    if (!this.key || process.env.PR_CHECKS_NO_CACHE || !existsSync(this.file(p))) return undefined;
+    const f = this.file(p);
+    if (!f || process.env.PR_CHECKS_NO_CACHE || !existsSync(f)) return undefined;
     try {
-      return JSON.parse(readFileSync(this.file(p), "utf8"));
+      return JSON.parse(readFileSync(f, "utf8"));
     } catch {
       return undefined;
     }
   }
   put(p: TsPackage, r: Reports) {
-    if (!this.key) return;
+    const f = this.file(p);
+    if (!f) return;
     mkdirSync(this.dir, { recursive: true });
-    writeFileSync(this.file(p), JSON.stringify(r));
+    writeFileSync(f, JSON.stringify(r));
+    // Keep the newest few entries per package: PRs on older bases still hit,
+    // and the cache doesn't grow with every merge to main.
+    const mine = readdirSync(this.dir)
+      .filter(e => e.startsWith(this.slug(p) + "-"))
+      .map(e => ({ e, t: statSync(path.join(this.dir, e)).mtimeMs }))
+      .sort((a, b) => b.t - a.t);
+    for (const { e } of mine.slice(4)) rmSync(path.join(this.dir, e), { force: true });
   }
+}
+
+/** Workspace packages at a commit, read from git (no checkout): name, dir, package.json, tree id. */
+function gitWorkspace(repo: string, sha: string, tsRoot: string) {
+  const out = new Map<string, { name: string; dir: string; pj: any; tree: string }>();
+  const ls = run("git", ["-C", repo, "ls-tree", "-r", "--format=%(objectname) %(path)", sha, "--", `${tsRoot}/packages`]);
+  if (ls.code !== 0) return undefined;
+  const pjs = ls.stdout
+    .split("\n")
+    .map(l => l.split(" "))
+    .filter(([, f]) => f?.endsWith("/package.json") && !f.includes("/node_modules/") && f.split("/").length <= 7);
+  if (!pjs.length) return out;
+  // Bytes, not a string: sizes in the batch header count bytes.
+  const blobs = spawnSync("git", ["-C", repo, "cat-file", "--batch"], { input: pjs.map(([o]) => o).join("\n") + "\n", maxBuffer: 256 * 1024 * 1024 }).stdout;
+  let pos = 0;
+  for (const [, f] of pjs) {
+    const nl = blobs.indexOf(10, pos);
+    const size = Number(blobs.subarray(pos, nl).toString().split(" ")[2]);
+    const body = blobs.subarray(nl + 1, nl + 1 + size).toString("utf8");
+    pos = nl + 1 + size + 1;
+    try {
+      const pj = JSON.parse(body);
+      const dir = path.posix.dirname(f);
+      if (pj.name) out.set(dir, { name: pj.name, dir, pj, tree: "" });
+    } catch {}
+  }
+  const trees = run("git", ["-C", repo, "rev-parse", ...[...out.keys()].map(d => `${sha}:${d}`)]).stdout.trim().split("\n");
+  [...out.values()].forEach((w, i) => (w.tree = trees[i] ?? ""));
+  return out;
+}
+
+/**
+ * Fill the base cache for every published package at ctx.baseSha (CI runs
+ * this on each push to main). Packages already cached are skipped.
+ */
+export async function warmTsCache(ctx: ApiContext): Promise<{ built: number; cached: number; error?: string }> {
+  const cfg = ctx.config.api;
+  const ignored = picomatch(cfg.tsIgnore, { dot: true });
+  const ws = gitWorkspace(ctx.repo, ctx.baseSha, cfg.tsRoot);
+  if (!ws) return { built: 0, cached: 0, error: `no ${cfg.tsRoot}/packages at ${ctx.baseSha}` };
+  const has = (dir: string) => run("git", ["-C", ctx.repo, "cat-file", "-e", `${ctx.baseSha}:${dir}/src`]).code === 0;
+  const pkgs = [...ws.values()].filter(w => !w.pj.private && !ignored(w.dir) && has(w.dir)).map(w => ({ dir: w.dir, name: w.name }));
+  const cache = new BaseCache(ctx);
+  const todo = pkgs.filter(p => !cache.get(p));
+  ctx.log(`  [api-ts] warm: ${pkgs.length} packages, ${pkgs.length - todo.length} cached, building ${todo.length}`);
+  if (!todo.length) return { built: 0, cached: pkgs.length };
+  const r = await side(ctx, "base", ctx.baseSha, todo);
+  if (r.error) return { built: 0, cached: pkgs.length - todo.length, error: r.error };
+  let built = 0;
+  for (const p of todo) {
+    const rep = r.reports.get(p.dir);
+    if (rep && !Object.values(rep).some(x => x.error)) {
+      cache.put(p, rep);
+      built++;
+    }
+  }
+  return { built, cached: pkgs.length - todo.length };
 }
 
 // ------------------------------------------------------------------ helpers

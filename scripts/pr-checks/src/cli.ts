@@ -27,7 +27,7 @@ import { errored, toMarkdown, type CheckResult, type Report } from "./lib/report
 import { wireCheck } from "./checks/wire/index.ts";
 import { signingCheck } from "./checks/signing.ts";
 import { inventoryCheck } from "./checks/inventory.ts";
-import { tsApiCheck } from "./checks/api/ts.ts";
+import { tsApiCheck, warmTsCache } from "./checks/api/ts.ts";
 import { goApiCheck } from "./checks/api/go.ts";
 import { pythonApiCheck } from "./checks/api/python.ts";
 import type { ApiContext } from "./checks/api/types.ts";
@@ -52,6 +52,8 @@ const { values } = parseArgs({
     // Run inside bubblewrap: the checks execute PR code (src/lib/sandbox.ts).
     sandbox: { type: "boolean", default: false },
     quiet: { type: "boolean", default: false },
+    // Fill the TypeScript base-report cache for every package at --base, then exit (CI, on push to main).
+    "warm-ts-cache": { type: "boolean", default: false },
     help: { type: "boolean", short: "h", default: false },
   },
 });
@@ -89,6 +91,20 @@ if (path.relative(toolRoot, workDir).startsWith("..")) {
   // The wire check imports copied schema sources and relies on node resolving `zod` from this tool.
   console.error(`--work-dir must be inside ${toolRoot}`);
   process.exit(2);
+}
+
+if (values["warm-ts-cache"]) {
+  const baseSha = revParse(repo, values.base!);
+  const trees = new Worktrees(repo, workDir);
+  try {
+    const t = Date.now();
+    const r = await warmTsCache({ repo, baseSha, headSha: baseSha, toolRoot, workDir, trees, config, log });
+    log(`  [api-ts] warm: built ${r.built}, already cached ${r.cached} (${((Date.now() - t) / 1000).toFixed(1)}s)${r.error ? `; error: ${r.error}` : ""}`);
+    process.exitCode = r.error ? 1 : 0;
+  } finally {
+    trees.cleanup();
+  }
+  process.exit();
 }
 
 const headSha = revParse(repo, values.head!);
