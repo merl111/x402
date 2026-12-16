@@ -311,12 +311,33 @@ async function prepare(ctx: ApiContext, tree: string, pkgs: TsPackage[], label: 
   const ws = workspace(tree, ctx.config.api.tsRoot);
   const order = closure(ws, pkgs.map(p => p.name));
   t = Date.now();
-  for (const n of order) {
-    const err = await emitDeclarations(ws.get(n)!.abs, tsRoot);
-    if (err) return full(`tsc on ${n}: ${err}`);
-    // Dependents resolve this package through the "import" condition too.
-    esmTypeStubs(ws.get(n)!.abs);
-  }
+  // Each package once its workspace dependencies are emitted; independent
+  // ones (the mechanisms, once core is done) in parallel.
+  const inOrder = new Set(order);
+  const deps = new Map(order.map(n => [n, closure(ws, [n]).filter(d => d !== n && inOrder.has(d))]));
+  const done = new Map<string, Promise<string | undefined>>();
+  const emit = (n: string): Promise<string | undefined> => {
+    if (!done.has(n)) {
+      done.set(
+        n,
+        (async () => {
+          for (const d of deps.get(n)!) {
+            const e = await emit(d);
+            if (e) return e;
+          }
+          const err = await tscSlot(() => emitDeclarations(ws.get(n)!.abs, tsRoot));
+          if (err) return `tsc on ${n}: ${err}`;
+          // Dependents resolve this package through the "import" condition too.
+          esmTypeStubs(ws.get(n)!.abs);
+          return undefined;
+        })(),
+      );
+    }
+    return done.get(n)!;
+  };
+  const errs = await Promise.all(order.map(emit));
+  const firstErr = errs.find(Boolean);
+  if (firstErr) return full(firstErr);
   // Every entry point of the checked packages must exist, else fall back.
   for (const p of pkgs) {
     const missing = Object.values(entries(path.join(tree, p.dir))).filter(f => !existsSync(f));
@@ -365,7 +386,7 @@ async function emitDeclarations(pkgAbs: string, tsRoot: string): Promise<string 
   );
   const tsc = [path.join(pkgAbs, "node_modules", ".bin", "tsc"), path.join(tsRoot, "node_modules", ".bin", "tsc")].find(p => existsSync(p));
   if (!tsc) return "no tsc in node_modules";
-  const r = await runAsync(tsc, ["-p", cfgFile], { cwd: pkgAbs });
+  const r = await runAsync(tsc, ["-p", cfgFile, ...(process.env.PR_CHECKS_TSC_NOCHECK === "1" ? ["--noCheck"] : [])], { cwd: pkgAbs });
   const out = path.join(pkgAbs, outRel);
   if (!existsSync(out) || !readdirSync(out).length) return `no output (${tail(r)})`;
   // Errors that change what gets emitted (an unresolved import turns into
@@ -462,6 +483,19 @@ const npxWarm = new Set<string>();
  * PR_CHECKS_TS_JOBS overrides.
  */
 const AE_JOBS = Math.max(1, Number(process.env.PR_CHECKS_TS_JOBS) || Math.min(availableParallelism(), Math.floor(totalmem() / 1.5e9)));
+// tsc processes at once (both sides share them); each holds a whole program in memory.
+let tscRunning = 0;
+const tscQueue: (() => void)[] = [];
+async function tscSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (tscRunning >= AE_JOBS) await new Promise<void>(r => tscQueue.push(r));
+  tscRunning++;
+  try {
+    return await fn();
+  } finally {
+    tscRunning--;
+    tscQueue.shift()?.();
+  }
+}
 let aeRunning = 0;
 const aeQueue: (() => void)[] = [];
 async function aeSlot<T>(fn: () => Promise<T>): Promise<T> {

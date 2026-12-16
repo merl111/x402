@@ -18,7 +18,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Extractor, ExtractorConfig, type IConfigFile } from "@microsoft/api-extractor";
+import { CompilerState, Extractor, ExtractorConfig, type IConfigFile } from "@microsoft/api-extractor";
 
 const argv = process.argv.slice(2);
 const json = argv[0] === "--json";
@@ -29,6 +29,14 @@ if (!pkgDir || !entries.length || (!json && entries.length > 1)) {
 }
 
 const toolRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+/**
+ * One TypeScript program for all entry points of the package: building it is
+ * most of API Extractor's time, and every entry point would otherwise build
+ * its own (@x402/evm has 20). PR_CHECKS_AE_SHARED=0 turns this off.
+ */
+let shared: CompilerState | undefined;
+const SHARE = process.env.PR_CHECKS_AE_SHARED !== "0" && entries.length > 1;
 
 function report(entry: string): { report?: string; dts?: string; error?: string } {
   const out = mkdtempSync(path.join(tmpdir(), "x402-api-"));
@@ -50,7 +58,7 @@ function report(entry: string): { report?: string; dts?: string; error?: string 
             skipLibCheck: true,
             strict: true,
           },
-          files: [entry],
+          files: SHARE ? entries : [entry],
         },
       },
       apiReport: { enabled: true, reportFolder: out, reportTempFolder: out, reportFileName: "api" },
@@ -67,7 +75,9 @@ function report(entry: string): { report?: string; dts?: string; error?: string 
     const errors: string[] = [];
     let result: ReturnType<typeof Extractor.invoke>;
     try {
+      if (SHARE && !shared) shared = CompilerState.create(cfg, { additionalEntryPoints: entries });
       result = Extractor.invoke(cfg, {
+        ...(shared ? { compilerState: shared } : {}),
         localBuild: true,
         showVerboseMessages: false,
         messageCallback: msg => {
