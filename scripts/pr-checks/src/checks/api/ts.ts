@@ -16,7 +16,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { availableParallelism, totalmem } from "node:os";
+import os, { availableParallelism, totalmem } from "node:os";
 import path from "node:path";
 import picomatch from "picomatch";
 import type { Config } from "../../../pr-checks.config.ts";
@@ -439,8 +439,19 @@ function pnpmCommand(tsRoot: string): string[] {
     const pj = JSON.parse(readFileSync(path.join(tsRoot, "package.json"), "utf8"));
     version = String(pj.packageManager ?? "").replace(/^pnpm@/, "").split("+")[0];
   } catch {}
-  return version ? ["npx", "-y", `pnpm@${version}`] : ["pnpm"];
+  if (!version) return ["pnpm"];
+  // The pnpm on PATH when it is the right version (CI sets it up). Otherwise
+  // npx, warmed once here: base and head start installs at the same time,
+  // and two npx runs filling the same cache entry corrupt each other.
+  if (run("pnpm", ["--version"], { cwd: os.tmpdir() }).stdout.trim() === version) return ["pnpm"];
+  const npx = ["npx", "-y", `pnpm@${version}`];
+  if (!npxWarm.has(version)) {
+    run(npx[0], [...npx.slice(1), "--version"], { cwd: os.tmpdir() });
+    npxWarm.add(version);
+  }
+  return npx;
 }
+const npxWarm = new Set<string>();
 
 // ------------------------------------------------------------------ API Extractor
 
