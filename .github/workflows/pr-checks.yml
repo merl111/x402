@@ -31,9 +31,11 @@ concurrency:
 jobs:
   analyze:
     runs-on: ubuntu-latest
-    # Measured 2026-12-15 on 386 open PRs: median a few seconds, slowest about
-    # 2 minutes (a PR whose types need the real build of several packages).
-    timeout-minutes: 20
+    # Locally (24 cores) the slowest PR takes about 1 minute; on a GitHub
+    # runner most PRs take 1-3 minutes, but a PR that changes the API of every
+    # TypeScript package (#4512) took over 20. The check stops itself at 40
+    # minutes so the log is kept.
+    timeout-minutes: 45
     steps:
       - name: Check out the PR with full history (merge-base needs it)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -108,7 +110,7 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           out="$GITHUB_WORKSPACE/pr-checks-out"
-          npx tsx src/cli.ts \
+          timeout 40m npx tsx src/cli.ts \
             --repo "$GITHUB_WORKSPACE/x402" \
             --base "origin/$BASE_REF" \
             --head "$HEAD_SHA" \
