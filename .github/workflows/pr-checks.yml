@@ -1,0 +1,122 @@
+# GitHub Actions workflow for the x402 repo, part 1 of 2: analyze.
+# The checker is vendored at scripts/pr-checks. Copy this file to
+# .github/workflows/pr-checks.yml and ci/x402-pr-checks-label.yml to
+# .github/workflows/pr-checks-label.yml.
+#
+# The checker always runs from the base branch, never from the PR: a PR that
+# edits scripts/pr-checks cannot change how it is itself checked (its changes
+# take effect once merged).
+#
+# Split on purpose, so that it is safe on PRs from forks (most x402 PRs):
+#   this workflow   runs on `pull_request`, checks out and runs the PR's code
+#                   (pnpm install, tsc, API Extractor), so it has a read-only
+#                   token and no secrets. It uploads the report as an artifact.
+#   the label one   runs on `workflow_run` in the base repo's context with a
+#                   write token, never checks out PR code, and only reads the
+#                   artifact (labels from a fixed list, the sticky comment).
+name: PR checks (wire / API / signing)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  id-token: none
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    # Measured 2026-12-15 on 386 open PRs: median a few seconds, slowest about
+    # 2 minutes (a PR whose types need the real build of several packages).
+    timeout-minutes: 20
+    steps:
+      - name: Check out the PR with full history (merge-base needs it)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          # The PR head itself, not GitHub's test merge commit.
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: x402
+          persist-credentials: false
+
+      - name: Fetch the base branch
+        working-directory: x402
+        run: git fetch --no-tags origin "+refs/heads/${{ github.event.pull_request.base.ref }}:refs/remotes/origin/${{ github.event.pull_request.base.ref }}"
+
+      - name: Check out the checker from the base branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: trusted
+          sparse-checkout: scripts/pr-checks
+          persist-credentials: false
+
+      - name: Skip when the base branch has no checker yet
+        id: has
+        run: test -f trusted/scripts/pr-checks/package.json && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT"
+
+      - if: steps.has.outputs.ok == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - if: steps.has.outputs.ok == 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: x402/go/go.mod
+          cache-dependency-path: x402/go/go.sum
+      - if: steps.has.outputs.ok == 'true'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      - name: Cache base-side API reports
+        if: steps.has.outputs.ok == 'true'
+        # Keyed by the base commit; PRs on the same base reuse the base side.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: trusted/scripts/pr-checks/.work/api-ts-cache
+          key: api-ts-${{ github.event.pull_request.base.sha }}
+          restore-keys: api-ts-
+
+      - name: Set up pnpm (version from package.json)
+        if: steps.has.outputs.ok == 'true'
+        uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
+        with:
+          package_json_file: trusted/scripts/pr-checks/package.json
+      - name: Install the checker
+        if: steps.has.outputs.ok == 'true'
+        working-directory: trusted/scripts/pr-checks
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          GOBIN="$PWD/.tools/bin" go install golang.org/x/exp/cmd/apidiff@v0.0.0-20261206190424-7640f1e0f9bf
+          (cd gotools && go build -o ../.tools/bin/wireschema ./wireschema)
+
+      - name: Run checks
+        if: steps.has.outputs.ok == 'true'
+        working-directory: trusted/scripts/pr-checks
+        # Markdown-only PRs skip the API checks on their own (src/lib/docs-only.ts).
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          out="$GITHUB_WORKSPACE/pr-checks-out"
+          npx tsx src/cli.ts \
+            --repo "$GITHUB_WORKSPACE/x402" \
+            --base "origin/$BASE_REF" \
+            --head "$HEAD_SHA" \
+            --out "$out" \
+            --fail-on never
+          echo "$PR_NUMBER" > "$out/pr-number.txt"
+          echo "$HEAD_SHA" > "$out/head-sha.txt"
+          cat "$out/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - if: steps.has.outputs.ok == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr-checks-report
+          path: pr-checks-out/
+          retention-days: 7

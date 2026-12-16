@@ -1,0 +1,171 @@
+/**
+ * Shared result model. Every check returns a CheckResult; the CLI combines
+ * them into one report (JSON for machines, Markdown for the PR comment) and
+ * the set of labels to apply.
+ */
+
+export type Severity = "breaking" | "review" | "info";
+
+export interface Finding {
+  severity: Severity;
+  /** Short machine-friendly code, e.g. "field-removed". */
+  code: string;
+  /** Where: schema path, package/symbol, or file. */
+  location: string;
+  message: string;
+  /** Source file (repo-relative) where the change sits, when it can be pinned down. */
+  file?: string;
+  /** 1-based line in that file. */
+  line?: number;
+  /** Which commit file/line refer to: "head" (default) or "base" (for things that were removed). */
+  side?: "base" | "head";
+  /** Check that produced the finding (set by the CLI from the CheckResult id). */
+  check?: string;
+}
+
+export interface SourcePos {
+  file: string;
+  line?: number;
+}
+
+/** Attach a source position to a finding; base for removals, head otherwise. */
+export function at(f: Finding, pos: SourcePos | undefined, side: "base" | "head" = "head"): Finding {
+  if (!pos?.file) return f;
+  return { ...f, file: pos.file, line: pos.line, side };
+}
+
+export function sourceUrl(repoSlug: string, r: { baseSha: string; headSha: string }, f: Finding): string | undefined {
+  if (!f.file) return undefined;
+  const sha = f.side === "base" ? r.baseSha : r.headSha;
+  return `https://github.com/${repoSlug}/blob/${sha}/${f.file}${f.line ? `#L${f.line}` : ""}`;
+}
+
+export function sourceLabel(f: Finding): string | undefined {
+  if (!f.file) return undefined;
+  return `${f.file}${f.line ? `:${f.line}` : ""}${f.side === "base" ? " (base)" : ""}`;
+}
+
+export interface CheckResult {
+  /** Stable id, e.g. "wire", "api-ts", "signing". */
+  id: string;
+  title: string;
+  /** "ok" = ran and nothing to report, "flagged" = has breaking/review findings. */
+  status: "ok" | "flagged" | "skipped" | "error";
+  /** Labels this check wants on the PR (only when flagged). */
+  labels: string[];
+  findings: Finding[];
+  /** Free-form note, e.g. why the check was skipped or the error text. */
+  note?: string;
+  durationMs?: number;
+}
+
+export interface Report {
+  base: string;
+  head: string;
+  baseSha: string;
+  headSha: string;
+  changedFiles: number;
+  labels: string[];
+  results: CheckResult[];
+  /** Why no check ran, e.g. a docs-only PR. */
+  skipped?: string;
+}
+
+export function finalize(
+  id: string,
+  title: string,
+  findings: Finding[],
+  label: string,
+  opts: { flagOn?: Severity[]; note?: string } = {},
+): CheckResult {
+  const flagOn = opts.flagOn ?? ["breaking"];
+  const flagged = findings.some(f => flagOn.includes(f.severity));
+  return {
+    id,
+    title,
+    status: flagged ? "flagged" : "ok",
+    labels: flagged ? [label] : [],
+    findings,
+    note: opts.note,
+  };
+}
+
+export function skipped(id: string, title: string, note: string): CheckResult {
+  return { id, title, status: "skipped", labels: [], findings: [], note };
+}
+
+export function errored(id: string, title: string, err: unknown): CheckResult {
+  const note = err instanceof Error ? err.message : String(err);
+  return { id, title, status: "error", labels: [], findings: [], note };
+}
+
+const ICON: Record<CheckResult["status"], string> = {
+  ok: "✅",
+  flagged: "⚠️",
+  skipped: "⏭️",
+  error: "❌",
+};
+
+const SEV_ORDER: Severity[] = ["breaking", "review", "info"];
+
+export function toMarkdown(r: Report, maxPerCheck = 40, repoSlug = "x402-foundation/x402"): string {
+  const out: string[] = [];
+  out.push("<!-- x402-pr-checks -->");
+  out.push("## x402 PR checks");
+  out.push("");
+  out.push(
+    `Compared \`${r.base}\` (${r.baseSha.slice(0, 9)}) → \`${r.head}\` (${r.headSha.slice(0, 9)}), ${r.changedFiles} changed files.`,
+  );
+  out.push("");
+  if (r.skipped) {
+    out.push(`**Checks skipped:** ${r.skipped}`);
+    out.push("");
+    if (!r.results.length) return out.join("\n");
+  }
+  out.push(r.labels.length ? `**Labels:** ${r.labels.map(l => `\`${l}\``).join(" ")}` : "**Labels:** none");
+  out.push("");
+  out.push("| Check | Result | Breaking | Review | Info |");
+  out.push("|---|---|---|---|---|");
+  for (const c of r.results) {
+    const n = (s: Severity) => c.findings.filter(f => f.severity === s).length;
+    out.push(`| ${c.title} | ${ICON[c.status]} ${c.status} | ${n("breaking")} | ${n("review")} | ${n("info")} |`);
+  }
+  for (const c of r.results) {
+    if (!c.findings.length && !c.note) continue;
+    out.push("");
+    out.push(`### ${ICON[c.status]} ${c.title}`);
+    if (c.note) out.push(`_${c.note}_`);
+    const sorted = [...c.findings].sort(
+      (a, b) => SEV_ORDER.indexOf(a.severity) - SEV_ORDER.indexOf(b.severity),
+    );
+    // The same change often shows up in every schema that embeds the changed one: show it once.
+    const groups = new Map<string, Finding[]>();
+    for (const f of sorted) {
+      const k = `${f.severity}|${f.code}|${f.message}`;
+      groups.set(k, [...(groups.get(k) ?? []), f]);
+    }
+    const all = [...groups.values()];
+    const shown = all.slice(0, maxPerCheck);
+    if (shown.length) {
+      out.push("");
+      out.push(`<details${c.status === "flagged" ? " open" : ""}><summary>Findings (${c.findings.length})</summary>`);
+      out.push("");
+      for (const g of shown) {
+        const f = g[0];
+        const link = (x: Finding) => (x.file ? `[\`${sourceLabel(x)}\`](${sourceUrl(repoSlug, r, x)})` : `\`${x.location}\``);
+        const more = g.length > 1 ? ` _(also at ${g.length - 1} other location${g.length > 2 ? "s" : ""}: ${g.slice(1, 4).map(link).join(", ")}${g.length > 4 ? ", …" : ""})_` : "";
+        const where = f.file ? ` (${link(f)})` : "";
+        out.push(`- **${f.severity}** \`${c.id}\` › \`${f.code}\` \`${f.location}\`: ${escapeMd(f.message)}${where}${more}`);
+      }
+      if (all.length > shown.length) out.push(`- …and ${all.length - shown.length} more (see report.json)`);
+      out.push("");
+      out.push("</details>");
+    }
+  }
+  out.push("");
+  return out.join("\n");
+}
+
+function escapeMd(s: string): string {
+  return s.replace(/\|/g, "\\|").replace(/\n/g, " ");
+}
