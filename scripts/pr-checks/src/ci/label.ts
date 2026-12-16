@@ -144,7 +144,19 @@ function stagePaths(): number {
     if (!current.includes(u.label)) ensureLabel(u.label, u.color, u.description);
   }
   applySync(pr, syncPlan(current, want, managed));
-  syncRebase(pr, info.user?.login, info.base?.ref ?? "main", mergeable(pr, info));
+  const ok = mergeable(pr, info);
+  syncRebase(pr, info.user?.login, info.base?.ref ?? "main", ok);
+  // A conflicting PR gets no analyze run (GitHub runs no pull_request
+  // workflow without a test merge), so the checks stage never comes. The
+  // checks that only read git run here instead: touches-signing, new-scheme,
+  // new-mechanism. Wire and API labels wait for the rebase.
+  if (ok === false && info.head?.sha) {
+    const trusted = trustedCheckLabels(pr, info.head.sha);
+    if (trusted) {
+      const mine = TRUSTED_CHECK_LABELS.map(n => cfg.checks[n]).filter(Boolean);
+      applySync(pr, syncPlan(currentLabels(pr), checkLabels(trusted, cfg), mine));
+    }
+  }
 
   if (!unverified.length) {
     console.log(`#${pr}: all ${commits.length} commits are verified`);

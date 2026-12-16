@@ -50,7 +50,11 @@ jobs:
           sparse-checkout: |
             scripts/pr-checks
             .github/labeler-networks.json
-          persist-credentials: false
+          # Full history and credentials: on a PR with merge conflicts the
+          # signing and inventory checks run here, on the PR's commits fetched
+          # as git objects (never checked out or executed).
+          fetch-depth: 0
+          persist-credentials: true
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
