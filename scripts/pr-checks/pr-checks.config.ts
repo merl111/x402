@@ -272,6 +272,18 @@ export const config = {
     } as Record<string, { color: string; description?: string }>,
     /** Network labels (and any label not in `style`), as x402's network labels today. */
     defaultColor: "ededed",
+    /**
+     * Merge conflicts: label and a comment to the author while the PR cannot
+     * be merged into its base. GitHub runs no `pull_request` workflow on such
+     * a PR, so the checks wait for the rebase too. The comment goes away once
+     * the conflict is resolved.
+     */
+    needsRebase: {
+      label: "needs-rebase",
+      color: "fbca04",
+      description: "Conflicts with the base branch: rebase before review",
+      marker: "<!-- needs-rebase -->",
+    },
     /** Commit signing: label and sticky comment while any PR commit is unverified. */
     unverified: {
       label: "unverified",

@@ -123,3 +123,13 @@ export function labelReasons(paths: string[], rules: Record<string, string[]>, r
   }
   return out;
 }
+
+/** The comment on a PR with merge conflicts. */
+export function needsRebaseComment(cfg: LabelConfig, author: string | undefined, base: string): string {
+  return [
+    cfg.needsRebase.marker,
+    `${author ? `@${author} this` : "This"} PR has merge conflicts with \`${base}\`. Please rebase it (or merge \`${base}\` in) and resolve the conflicts.`,
+    "",
+    "Maintainers will not review it until then, and the automated checks (wire format, API, signing) cannot run while it conflicts.",
+  ].join("\n");
+}

@@ -9,6 +9,11 @@
  *       synced), and the commit-signing check: `unverified` label plus a
  *       sticky comment while any commit is unverified; exits 1 then, like the
  *       old workflow did.
+ *       Also `needs-rebase` plus a comment to the author while the PR has
+ *       merge conflicts (removed again, with the comment, once it merges).
+ *   tsx src/ci/label.ts --stage rebase [--dry-run]
+ *       the same merge-conflict check for every open PR (after a push to the
+ *       base branch, a PR can start to conflict without any event of its own).
  *   tsx src/ci/label.ts --stage checks --artifact DIR --head-sha SHA [--dry-run]
  *       check labels from the analyze job's labels.txt (only names in
  *       config.labels.checks) and the sticky report comment. The PR number in
@@ -31,6 +36,7 @@ import {
   networksAt,
   pathLabels,
   pathRules,
+  needsRebaseComment,
   syncPlan,
   unverifiedComment,
   type CommitInfo,
@@ -138,6 +144,7 @@ function stagePaths(): number {
     if (!current.includes(u.label)) ensureLabel(u.label, u.color, u.description);
   }
   applySync(pr, syncPlan(current, want, managed));
+  syncRebase(pr, info.user?.login, info.base?.ref ?? "main", mergeable(pr, info));
 
   if (!unverified.length) {
     console.log(`#${pr}: all ${commits.length} commits are verified`);
@@ -183,6 +190,73 @@ function stageChecks(): number {
   return 0;
 }
 
+/** Whether a PR merges into its base: true, false, or undefined while GitHub is still computing it. */
+function mergeable(pr: number, info?: any): boolean | undefined {
+  for (let i = 0; i < 6; i++) {
+    const m = (i === 0 && info ? info : ghJson(["api", `repos/${slug}/pulls/${pr}`])).mergeable;
+    if (typeof m === "boolean") return m;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000); // GitHub computes it in the background
+  }
+  return undefined;
+}
+
+/** Set or clear `needs-rebase` and its comment. Unknown state: leave everything as it is. */
+function syncRebase(pr: number, author: string | undefined, base: string, ok: boolean | undefined, labels?: string[]) {
+  const r = cfg.needsRebase;
+  if (ok === undefined) {
+    console.log(`#${pr}: mergeability unknown, ${r.label} unchanged`);
+    return;
+  }
+  const has = (labels ?? currentLabels(pr)).includes(r.label);
+  if (!ok) {
+    if (!has) {
+      ensureLabel(r.label, r.color, r.description);
+      write(`#${pr}: add label ${r.label}`, ["api", "-X", "POST", `repos/${slug}/issues/${pr}/labels`, "-f", `labels[]=${r.label}`]);
+    }
+    stickyComment(pr, r.marker, needsRebaseComment(cfg, author, base));
+    return;
+  }
+  if (has) {
+    write(`#${pr}: remove label ${r.label}`, ["api", "-X", "DELETE", `repos/${slug}/issues/${pr}/labels/${encodeURIComponent(r.label)}`]);
+    const c = ghList(`repos/${slug}/issues/${pr}/comments?per_page=100`).find(x => x.user?.type === "Bot" && typeof x.body === "string" && x.body.includes(r.marker));
+    if (c) write(`#${pr}: delete comment ${c.id} (${r.marker})`, ["api", "-X", "DELETE", `repos/${slug}/issues/comments/${c.id}`]);
+  }
+}
+
+/** Every open PR: merge-conflict label and comment. */
+function stageRebase(): number {
+  const [owner, name] = slug.split("/");
+  const query = `query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{number mergeable baseRefName author{login} labels(first:100){nodes{name}}}}}}`;
+  const list = () => {
+    const out: any[] = [];
+    let after: string | undefined;
+    do {
+      const r = ghJson(["api", "graphql", "-f", `query=${query}`, "-f", `owner=${owner}`, "-f", `name=${name}`, ...(after ? ["-f", `after=${after}`] : [])]);
+      const page = r.data.repository.pullRequests;
+      out.push(...page.nodes);
+      after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : undefined;
+    } while (after);
+    return out;
+  };
+  // The first listing makes GitHub compute mergeability that is still UNKNOWN; ask again after a pause.
+  let prs = list();
+  if (prs.some(p => p.mergeable === "UNKNOWN")) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30_000);
+    prs = list();
+  }
+  let conflicting = 0;
+  for (const p of prs) {
+    const ok = p.mergeable === "MERGEABLE" ? true : p.mergeable === "CONFLICTING" ? false : undefined;
+    const labels = p.labels.nodes.map((l: any) => l.name);
+    if (ok === false) conflicting++;
+    // Only touch PRs whose state changed: a conflicting PR that has the label keeps its comment.
+    if ((ok === false && labels.includes(cfg.needsRebase.label)) || (ok === true && !labels.includes(cfg.needsRebase.label)) || ok === undefined) continue;
+    syncRebase(p.number, p.author?.login, p.baseRefName, ok, labels);
+  }
+  console.log(`${prs.length} open PRs, ${conflicting} with merge conflicts, ${prs.filter(p => p.mergeable === "UNKNOWN").length} unknown`);
+  return 0;
+}
+
 /** Labels of the checks that never run PR code. */
 const TRUSTED_CHECK_LABELS = ["touches-signing", "new-scheme", "new-mechanism"];
 
@@ -207,7 +281,8 @@ function trustedCheckLabels(pr: number, head: string): string[] | undefined {
 try {
   if (values.stage === "paths") process.exit(stagePaths());
   if (values.stage === "checks") process.exit(stageChecks());
-  console.error("usage: label.ts --stage paths --pr N | --stage checks --artifact DIR --head-sha SHA  [--dry-run]");
+  if (values.stage === "rebase") process.exit(stageRebase());
+  console.error("usage: label.ts --stage paths --pr N | --stage rebase | --stage checks --artifact DIR --head-sha SHA  [--dry-run]");
   process.exit(2);
 } catch (e) {
   console.error(e instanceof Error ? e.message : String(e));

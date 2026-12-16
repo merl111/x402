@@ -122,3 +122,15 @@ describe("labelReasons", () => {
     expect(r["touches-signing"]).toBeUndefined();
   });
 });
+
+import { needsRebaseComment } from "../src/lib/labels.ts";
+
+describe("needsRebaseComment", () => {
+  it("mentions the author and says review waits", () => {
+    const c = needsRebaseComment(config.labels, "alice", "main");
+    expect(c.startsWith(config.labels.needsRebase.marker)).toBe(true);
+    expect(c).toContain("@alice this PR has merge conflicts with `main`");
+    expect(c).toContain("Maintainers will not review it");
+    expect(needsRebaseComment(config.labels, undefined, "main")).not.toContain("@");
+  });
+});

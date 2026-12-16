@@ -11,6 +11,9 @@
 #   pull_request_target  area labels from the changed files (synced) and the
 #                        commit-signing check (`unverified` label + comment,
 #                        job fails while a commit is unverified).
+#   push to main         `needs-rebase` label and comment on every open PR that
+#                        now has merge conflicts (removed once it merges again).
+#                        pull_request_target does the same for one PR.
 #   workflow_run         after "PR checks (wire / API / signing)": check labels
 #                        and the report comment from its artifact. The artifact
 #                        is untrusted; label.ts checks it against the run.
@@ -22,6 +25,10 @@ on:
   workflow_run:
     workflows: ["PR checks (wire / API / signing)"]
     types: [completed]
+  # A push to main can make open PRs conflict without any event of their own.
+  push:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -113,3 +120,36 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: npx tsx src/ci/label.ts --stage checks --artifact "$RUNNER_TEMP/pr-checks-report" --head-sha "$RUN_HEAD_SHA" --repo "$GITHUB_WORKSPACE"
+
+  rebase:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: pr-checks-rebase
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/pr-checks
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Set up pnpm (version from package.json)
+        uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
+        with:
+          package_json_file: scripts/pr-checks/package.json
+      - name: Install the checker
+        working-directory: scripts/pr-checks
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Merge-conflict labels on open PRs
+        working-directory: scripts/pr-checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: npx tsx src/ci/label.ts --stage rebase
