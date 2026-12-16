@@ -286,6 +286,7 @@ All label rules are in `pr-checks.config.ts → labels`:
 | `typescript`, `go`, `python`, `java` | a file of that language changed |
 | one per network (`evm`, `svm`, `stellar`, …) | that network's mechanism or signer code, or a `scheme_*_<network>.md` spec, changed. The networks come from the base branch (`.github/labeler-networks.json` plus every mechanism folder), never from the PR, so a PR cannot create labels. |
 | `legacy`, `examples`, `specs`, `docs`, `website`, `ci` | files changed under that area |
+| `needs-rebase` | the PR has merge conflicts with its base. The author gets an @mention comment that maintainers won't review it and the checks can't run until it's rebased; label and comment go away once it merges cleanly. Set per PR on every push to it, and for all open PRs on every push to `main` (`--stage rebase`) |
 | `breaking-wire` | the wire format changed so that other implementations (SDKs, facilitators) can no longer read it: needs a spec change and coordination |
 | `breaking-api` | an SDK user's code written for the old version no longer compiles: needs a major version |
 | `spec-drift` | the wire check found any change, an added optional field too, and the PR changes no file under `specs/`. New types are not counted for a network or extension that already has a spec (a new implementation of a specified binding). |
