@@ -16,6 +16,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { availableParallelism, totalmem } from "node:os";
 import path from "node:path";
 import picomatch from "picomatch";
 import type { Config } from "../../../pr-checks.config.ts";
@@ -443,8 +444,32 @@ function pnpmCommand(tsRoot: string): string[] {
 
 // ------------------------------------------------------------------ API Extractor
 
+/**
+ * API Extractor processes running at once, over both sides. Each loads its
+ * own TypeScript and can use 0.5-1 GB: unbounded (one per package and side)
+ * a 2-core, 7 GB GitHub runner thrashes on a PR that touches every package.
+ * PR_CHECKS_TS_JOBS overrides.
+ */
+const AE_JOBS = Math.max(1, Number(process.env.PR_CHECKS_TS_JOBS) || Math.min(availableParallelism(), Math.floor(totalmem() / 1.5e9)));
+let aeRunning = 0;
+const aeQueue: (() => void)[] = [];
+async function aeSlot<T>(fn: () => Promise<T>): Promise<T> {
+  if (aeRunning >= AE_JOBS) await new Promise<void>(r => aeQueue.push(r));
+  aeRunning++;
+  try {
+    return await fn();
+  } finally {
+    aeRunning--;
+    aeQueue.shift()?.();
+  }
+}
+
 /** One API Extractor process for all entry points of a package. */
 async function apiReports(ctx: ApiContext, pkgAbs: string, ents: Record<string, string>, label: string): Promise<Reports> {
+  return aeSlot(() => apiReportsNow(ctx, pkgAbs, ents, label));
+}
+
+async function apiReportsNow(ctx: ApiContext, pkgAbs: string, ents: Record<string, string>, label: string): Promise<Reports> {
   const out: Reports = {};
   const todo = Object.entries(ents).filter(([sub, dts]) => {
     if (existsSync(dts)) return true;
