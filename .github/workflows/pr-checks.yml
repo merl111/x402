@@ -44,9 +44,13 @@ jobs:
           path: x402
           persist-credentials: false
 
-      - name: Fetch the base branch
+      - name: Check that the base branch is there
+        # fetch-depth 0 fetches every branch of the base repo; no fetch here,
+        # since without stored credentials it fails on private repos.
         working-directory: x402
-        run: git fetch --no-tags origin "+refs/heads/${{ github.event.pull_request.base.ref }}:refs/remotes/origin/${{ github.event.pull_request.base.ref }}"
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: git rev-parse --verify "origin/$BASE_REF"
 
       - name: Check out the checker from the base branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

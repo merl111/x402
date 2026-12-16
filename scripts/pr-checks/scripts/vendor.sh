@@ -16,7 +16,7 @@ dst="$(cd "$dst" && pwd)"
 test -f "$dst/.github/labeler-networks.json" || { echo "$dst does not look like an x402 checkout" >&2; exit 1; }
 
 rsync -a --delete \
-  --exclude node_modules --exclude repo --exclude .work --exclude .tools --exclude out --exclude ci \
+  --exclude /node_modules --exclude /repo --exclude /.work --exclude /.tools --exclude /out --exclude /ci \
   "$src/" "$dst/scripts/pr-checks/"
 
 # Workflows live in .github/workflows when vendored; ci/ is the source copy.

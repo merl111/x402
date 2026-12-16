@@ -78,8 +78,10 @@ jobs:
           sparse-checkout: scripts/pr-checks
           # Full history: signing and inventory are re-run here on the PR's
           # commits (fetched as git objects, never checked out or executed).
+          # Credentials stay for that fetch (needed on private repos); this
+          # job runs no PR code.
           fetch-depth: 0
-          persist-credentials: false
+          persist-credentials: true
       - id: dl
         # No artifact when the analyze job skipped (base branch without the checker).
         continue-on-error: true
