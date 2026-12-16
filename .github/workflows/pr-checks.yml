@@ -89,11 +89,13 @@ jobs:
         # One file per package, keyed by the package's sources (src/checks/api/ts.ts,
         # BaseCache). Filled on every push to main (warm-cache below), so a PR
         # usually analyzes only its own side.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        # Restore only: a PR never saves (its cache would only be visible to
+        # itself and would win over main's on the next run).
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: trusted/scripts/pr-checks/.work/api-ts-cache
-          key: api-ts-${{ github.event.pull_request.base.sha }}
-          restore-keys: api-ts-
+          key: api-ts-main-${{ github.event.pull_request.base.sha }}
+          restore-keys: api-ts-main-
 
       - name: Set up pnpm (version from package.json)
         if: steps.has.outputs.ok == 'true'
@@ -108,11 +110,11 @@ jobs:
         if: steps.has.outputs.ok == 'true'
         # Filled on main (warm-cache below); a PR's base and head installs
         # then mostly link from it instead of downloading.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.store.outputs.path }}
-          key: pnpm-store-${{ hashFiles('x402/typescript/pnpm-lock.yaml', 'trusted/scripts/pr-checks/pnpm-lock.yaml') }}
-          restore-keys: pnpm-store-
+          key: pnpm-store-main-${{ hashFiles('x402/typescript/pnpm-lock.yaml', 'trusted/scripts/pr-checks/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-main-
       - name: Install the checker
         if: steps.has.outputs.ok == 'true'
         working-directory: trusted/scripts/pr-checks
@@ -170,8 +172,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: x402/scripts/pr-checks/.work/api-ts-cache
-          key: api-ts-${{ github.sha }}
-          restore-keys: api-ts-
+          key: api-ts-main-${{ github.sha }}
+          restore-keys: api-ts-main-
       - name: Set up pnpm (version from package.json)
         if: steps.has.outputs.ok == 'true'
         uses: pnpm/action-setup@0e279bb959325dab635dd2c09392533439d90093 # v6.0.8
@@ -186,8 +188,8 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.store.outputs.path }}
-          key: pnpm-store-${{ hashFiles('x402/typescript/pnpm-lock.yaml', 'x402/scripts/pr-checks/pnpm-lock.yaml') }}
-          restore-keys: pnpm-store-
+          key: pnpm-store-main-${{ hashFiles('x402/typescript/pnpm-lock.yaml', 'x402/scripts/pr-checks/pnpm-lock.yaml') }}
+          restore-keys: pnpm-store-main-
       - name: Install the checker
         if: steps.has.outputs.ok == 'true'
         working-directory: x402/scripts/pr-checks
