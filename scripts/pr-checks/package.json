@@ -1,0 +1,29 @@
+{
+  "name": "x402-pr-checks",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.1.1",
+  "description": "CI checks for x402 PRs: wire-breaking schema/header diff, per-SDK API-breaking diff, signing-code touch flag",
+  "bin": {
+    "x402-pr-checks": "./src/cli.ts"
+  },
+  "scripts": {
+    "check": "tsx src/cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/picomatch": "^4.0.3",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@microsoft/api-extractor": "^7.60.2",
+    "picomatch": "^4.0.7",
+    "typescript-api": "npm:typescript@^5.9",
+    "zod": "^4"
+  }
+}
