@@ -3,7 +3,7 @@
  * Run the PR checks on every relevant open PR and build an HTML report.
  *
  *   tsx src/batch.ts [--checks wire,signing,inventory,api-go,api-py] [--with-ts] [--pr 123,456]
- *                    [--max N] [--no-drafts] [--html-only] [--force] [--timeout-min 20] [--no-sandbox]
+ *                    [--max N] [--no-drafts] [--html-only] [--force] [--timeout-min 20] [--jobs N] [--no-sandbox]
  *
  * Reads the open PR list with `gh` (read-only), fetches the PR heads into this
  * tool's own clone (refs/x402-pr-checks/pr/N), runs src/cli.ts per PR and
@@ -13,10 +13,20 @@
  *
  * The TypeScript API check emits declarations and takes about 5-20 s per PR, so it
  * is off unless --with-ts (or --checks with api-ts / api) is given.
+ *
+ * --jobs N checks N PRs at a time, each in its own work directory (.work/batch-N).
+ * The default is a quarter of the CPU cores, at most 4. API Extractor's process
+ * budget (PR_CHECKS_TS_JOBS) is split between the jobs unless it is set.
+ *
+ * A PR counts as errored when cli.ts fails, times out, or one of its checks ends
+ * with status "error" (a problem of the run, not of the PR, such as a failed
+ * checkout); errored PRs are re-run next time instead of being served from cache.
  */
 import { defaultRepo } from "./lib/default-repo.ts";
 import { createHash } from "node:crypto";
+import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { availableParallelism, totalmem } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -26,6 +36,7 @@ import type { Report } from "./lib/report.ts";
 import { renderHtml, type PrEntry } from "./html.ts";
 import { checkLabels, labelReasons, networksAt, pathLabels, pathRules } from "./lib/labels.ts";
 import { haveBwrap } from "./lib/sandbox.ts";
+import { fetchPrHeads, haveCommit } from "./lib/pr-heads.ts";
 
 const toolRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -42,6 +53,7 @@ const { values } = parseArgs({
     // The checks execute PR code: run each PR in bubblewrap (src/lib/sandbox.ts) unless --no-sandbox.
     "no-sandbox": { type: "boolean", default: false },
     "timeout-min": { type: "string", default: "20" },
+    jobs: { type: "string", default: String(Math.max(1, Math.min(4, Math.floor(availableParallelism() / 4)))) },
     force: { type: "boolean", default: false },
     help: { type: "boolean", short: "h", default: false },
   },
@@ -56,7 +68,7 @@ const outDir = path.resolve(values.out!);
 const checks = values["with-ts"] ? `${values.checks},api-ts` : values.checks!;
 const checkKey = [...new Set(checks.split(",").map(s => s.trim()))].sort().join(",");
 
-const NOT_CHECK_CODE = new Set(["src/lib/labels.ts", "src/ci", "src/html.ts", "src/batch.ts", "src/triage.ts", "src/triage"]);
+const NOT_CHECK_CODE = new Set(["src/lib/labels.ts", "src/lib/pr-heads.ts", "src/ci", "src/html.ts", "src/batch.ts", "src/triage.ts", "src/triage"]);
 /** Hash of the checker's own code and config: a changed checker invalidates cached results. */
 function toolHash(): string {
   const h = createHash("sha256");
@@ -140,12 +152,8 @@ if (!values["html-only"]) {
   console.error(`Fetching ${bases.join(", ")} and ${todo.length} PR heads into ${repo} …`);
   git(repo, "fetch", "--quiet", "origin", ...bases.map(b => `+refs/heads/${b}:refs/remotes/origin/${b}`));
   // Every open PR, not only those checked: the area labels come from the files in git.
-  const need = (values.pr ? todo : prs).filter(p => run("git", ["-C", repo, "cat-file", "-e", `${p.headRefOid}^{commit}`]).code !== 0);
-  for (let i = 0; i < need.length; i += 40) {
-    const chunk = need.slice(i, i + 40);
-    const r = run("git", ["-C", repo, "fetch", "--quiet", "origin", ...chunk.map(p => `+refs/pull/${p.number}/head:refs/x402-pr-checks/pr/${p.number}`)]);
-    if (r.code !== 0) console.error(`  fetch warning: ${r.stderr.trim().split("\n").slice(-2).join(" ")}`);
-  }
+  const need = (values.pr ? todo : prs).filter(p => !haveCommit(repo, p.headRefOid));
+  fetchPrHeads(repo, need.map(p => p.number));
 }
 
 // ---------------------------------------------------------------- run
@@ -178,21 +186,45 @@ function revParseOr(r: string, ref: string) {
   const x = run("git", ["-C", r, "rev-parse", ref]);
   return x.code === 0 ? x.stdout.trim() : "HEAD";
 }
-const entries: PrEntry[] = [];
-const started = Date.now();
-let ran = 0;
-for (const [i, p] of todo.entries()) {
-  const dir = path.join(outDir, "prs", String(p.number));
-  const metaFile = path.join(dir, "meta.json");
-  const reportFile = path.join(dir, "report.json");
-  const meta = existsSync(metaFile) ? JSON.parse(readFileSync(metaFile, "utf8")) : undefined;
-  const cached = !values.force && meta && meta.headSha === p.headRefOid && meta.checks === cacheKey && existsSync(reportFile);
+/** Check-level errors in a report: a check that could not run (status "error"), as "id: first line of its note". */
+function checkErrors(reportFile: string): string[] {
+  if (!existsSync(reportFile)) return [];
+  const r: Report = JSON.parse(readFileSync(reportFile, "utf8"));
+  return r.results.filter(c => c.status === "error").map(c => `${c.id}: ${(c.note ?? "error").trim().split("\n")[0].slice(0, 200)}`);
+}
 
-  let error: string | undefined = cached || values["html-only"] ? meta?.error : undefined;
-  if (!cached && !values["html-only"]) {
-    const t = Date.now();
-    process.stderr.write(`[${i + 1}/${todo.length}] #${p.number} ${p.title.slice(0, 60)} … `);
-    const r = run(
+interface Meta {
+  headSha: string;
+  checks: string;
+  error?: string;
+  checkErrors?: string[];
+  ranAt: string;
+  seconds: number;
+}
+const paths = (p: GhPr) => {
+  const dir = path.join(outDir, "prs", String(p.number));
+  return { dir, metaFile: path.join(dir, "meta.json"), reportFile: path.join(dir, "report.json") };
+};
+const readMeta = (p: GhPr): Meta | undefined => {
+  const { metaFile } = paths(p);
+  return existsSync(metaFile) ? JSON.parse(readFileSync(metaFile, "utf8")) : undefined;
+};
+const isCached = (p: GhPr) => {
+  const meta = readMeta(p);
+  return !values.force && !!meta && meta.headSha === p.headRefOid && meta.checks === cacheKey && existsSync(paths(p).reportFile) &&
+    // A run that failed is tried again, except a timeout (it would likely time out again).
+    (!meta.error || meta.error.startsWith("timed out")) && !meta.checkErrors?.length;
+};
+
+const jobs = Math.max(1, Number(values.jobs) || 1);
+// API Extractor sizes its pool for the whole machine; with several PRs at once, split it.
+const aeJobs = process.env.PR_CHECKS_TS_JOBS || String(Math.max(1, Math.floor(Math.min(availableParallelism(), totalmem() / 1.5e9) / jobs)));
+const timeoutMs = Number(values["timeout-min"]) * 60_000;
+
+/** Run cli.ts on one PR (async, so several can run at once). */
+function checkPr(p: GhPr, workDir: string): Promise<{ code: number | null; output: string; timedOut: boolean }> {
+  return new Promise(resolve => {
+    const child = spawn(
       path.join(toolRoot, "node_modules", ".bin", "tsx"),
       [
         path.join(toolRoot, "src", "cli.ts"),
@@ -200,21 +232,71 @@ for (const [i, p] of todo.entries()) {
         "--base", `origin/${p.baseRefName}`,
         "--head", p.headRefOid,
         "--checks", checkKey,
-        "--out", dir,
-        "--work-dir", path.join(toolRoot, ".work", "batch"),
+        "--out", paths(p).dir,
+        "--work-dir", workDir,
         "--quiet",
         ...(sandbox ? ["--sandbox"] : []),
       ],
-      { cwd: toolRoot, timeout: Number(values["timeout-min"]) * 60_000 },
+      { cwd: toolRoot, env: { ...process.env, PR_CHECKS_TS_JOBS: aeJobs }, stdio: ["ignore", "pipe", "pipe"] },
     );
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    child.stdout.on("data", d => (stdout = (stdout + d).slice(-20_000)));
+    child.stderr.on("data", d => (stderr = (stderr + d).slice(-20_000)));
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGKILL");
+    }, timeoutMs);
+    child.on("error", e => (stderr += String(e)));
+    child.on("close", code => {
+      clearTimeout(timer);
+      resolve({ code, output: stderr || stdout, timedOut });
+    });
+  });
+}
+
+const started = Date.now();
+const toRun = values["html-only"] ? [] : todo.filter(p => !isCached(p));
+let ran = 0;
+let next = 0;
+if (toRun.length) console.error(`Checking ${toRun.length} PRs (${todo.length - toRun.length} cached), ${jobs} at a time`);
+async function worker(w: number) {
+  // One work directory per job: worktrees and per-run files must not be shared.
+  const workDir = path.join(toolRoot, ".work", jobs === 1 ? "batch" : `batch-${w}`);
+  while (next < toRun.length) {
+    const p = toRun[next++];
+    const { dir, metaFile, reportFile } = paths(p);
+    const t = Date.now();
+    let error: string | undefined;
+    let errs: string[] = [];
+    if (!haveCommit(repo, p.headRefOid)) {
+      error = `head ${p.headRefOid.slice(0, 9)} is not in the clone (refs/pull/${p.number}/head could not be fetched)`;
+    } else {
+      const r = await checkPr(p, workDir);
+      error = r.code === 0 || r.code === 3 ? undefined : (r.output || `exit ${r.code}`).trim().split("\n").slice(-4).join(" ").slice(0, 600);
+      if (r.timedOut) error = `timed out after ${values["timeout-min"]} min`;
+      if (!error) errs = checkErrors(reportFile);
+    }
     ran++;
-    error = r.code === 0 || r.code === 3 ? undefined : (r.stderr || r.stdout || `exit ${r.code}`).trim().split("\n").slice(-4).join(" ").slice(0, 600);
-    if (r.code === -1 || r.code === null) error = `timed out after ${values["timeout-min"]} min`;
     mkdirSync(dir, { recursive: true });
-    writeFileSync(metaFile, JSON.stringify({ headSha: p.headRefOid, checks: cacheKey, error, ranAt: new Date().toISOString(), seconds: (Date.now() - t) / 1000 }));
-    process.stderr.write(`${error ? "ERROR" : "ok"} (${((Date.now() - t) / 1000).toFixed(1)}s)\n`);
+    const meta: Meta = { headSha: p.headRefOid, checks: cacheKey, error, checkErrors: errs.length ? errs : undefined, ranAt: new Date().toISOString(), seconds: (Date.now() - t) / 1000 };
+    writeFileSync(metaFile, JSON.stringify(meta));
+    const status = error ? "ERROR" : errs.length ? `CHECK ERROR (${errs.map(e => e.split(":")[0]).join(", ")})` : "ok";
+    console.error(`[${ran}/${toRun.length}] #${p.number} ${p.title.slice(0, 60)} … ${status} (${((Date.now() - t) / 1000).toFixed(1)}s)`);
   }
-  const report: Report | undefined = existsSync(reportFile) && !error ? JSON.parse(readFileSync(reportFile, "utf8")) : undefined;
+}
+await Promise.all(Array.from({ length: Math.min(jobs, toRun.length) }, (_, i) => worker(i + 1)));
+
+const entries: PrEntry[] = [];
+for (const p of todo) {
+  const { reportFile } = paths(p);
+  const meta = readMeta(p);
+  const fresh = meta?.headSha === p.headRefOid;
+  let error: string | undefined = fresh ? meta?.error : undefined;
+  if (!error && fresh && meta?.checkErrors?.length) error = `check error: ${meta.checkErrors.join("; ")}`;
+  // A check-level error keeps the rest of the report (its other checks ran).
+  const report: Report | undefined = existsSync(reportFile) && !(fresh && meta?.error) ? JSON.parse(readFileSync(reportFile, "utf8")) : undefined;
   if (report && report.headSha !== p.headRefOid) error ??= "stale report (head moved); re-run";
   entries.push({
     number: p.number,

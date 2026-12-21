@@ -26,12 +26,17 @@ npx tsx src/batch.ts --with-ts       # all checks on every open code PR
 xdg-open out/open-prs/report.html
 ```
 
-`gh pr list` reads the open PRs. A PR is checked when it touches `typescript/packages` (not legacy), `go/`, `python/x402/`, `specs/` or `contracts/` (`pr-checks.config.ts → batch`). Results are cached per head commit and check set in `out/open-prs/prs/N/` (`report.json`, `report.md`, `meta.json`), so a second run only redoes PRs pushed to since. The cache key covers the check code and `pr-checks.config.ts`.
+`gh pr list` reads the open PRs. A PR is checked when it touches `typescript/packages` (not legacy), `go/`, `python/x402/`, `specs/` or `contracts/` (`pr-checks.config.ts → batch`). Results are cached per head commit and check set in `out/open-prs/prs/N/` (`report.json`, `report.md`, `meta.json`), so a second run only redoes PRs pushed to since. The cache key covers the check code and `pr-checks.config.ts`. A PR whose run failed, or one of whose checks ended with status `error` (a problem of the run, such as a failed checkout, not of the PR), is reported as an error and checked again on the next run; a timeout is not retried.
+
+PR heads are fetched 40 per `git fetch`. When a PR's head ref is gone (its branch or fork was deleted), that chunk is retried one ref at a time, and the PR is reported as not fetchable instead of failing its whole chunk.
+
+`--jobs N` checks N PRs at a time, each in its own work directory (`.work/batch-N`); the default is a quarter of the CPU cores, at most 4. Unless `PR_CHECKS_TS_JOBS` is set, API Extractor's process budget (step 6 below) is divided between the jobs, so N jobs together use about as much memory as one.
 
 ```bash
 npx tsx src/batch.ts                 # without the TypeScript API check (faster)
 npx tsx src/batch.ts --pr 1234,5678  # only these PRs
 npx tsx src/batch.ts --html-only     # rebuild the page from cached results
+npx tsx src/batch.ts --jobs 8        # 8 PRs at a time
 ```
 
 The page has summary tiles that filter (wire / API / signing / no label / errors), search over titles, authors, files and symbols, sorting, and expandable findings per PR. It needs no external assets.

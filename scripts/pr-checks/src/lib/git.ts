@@ -87,7 +87,9 @@ export class Worktrees {
       if (cur === sha) return dir;
       this.remove(dir);
     }
-    mustRun("git", ["-C", this.repo, "worktree", "add", "--detach", "--force", dir, sha]);
+    // Twice --force: also replaces a worktree git still has registered (and locked) at this
+    // path although its directory is gone, as a run killed during `worktree add` leaves behind.
+    mustRun("git", ["-C", this.repo, "worktree", "add", "--detach", "--force", "--force", dir, sha]);
     this.created.push(dir);
     return dir;
   }

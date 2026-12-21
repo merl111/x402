@@ -22,6 +22,7 @@ import { parseArgs } from "node:util";
 import { config } from "../pr-checks.config.ts";
 import { triageConfig as tc } from "../triage.config.ts";
 import { changedFiles, git, run } from "./lib/git.ts";
+import { fetchPrHeads } from "./lib/pr-heads.ts";
 import type { Report } from "./lib/report.ts";
 import { loadFacts } from "./triage/facts.ts";
 import { classifyIssue, classifyPr, TAGS, type FileChange, type Triage } from "./triage/classify.ts";
@@ -130,11 +131,7 @@ if (!values.offline) {
   git(repo, "fetch", "--quiet", "origin", ...bases.map(b => `+refs/heads/${b}:refs/remotes/origin/${b}`));
   const need = prs.filter(p => run("git", ["-C", repo, "cat-file", "-e", `${p.headRefOid}^{commit}`]).code !== 0);
   log(`Fetching ${need.length} PR heads …`);
-  for (let i = 0; i < need.length; i += 40) {
-    const chunk = need.slice(i, i + 40);
-    const r = run("git", ["-C", repo, "fetch", "--quiet", "origin", ...chunk.map(p => `+refs/pull/${p.number}/head:refs/x402-pr-checks/pr/${p.number}`)]);
-    if (r.code !== 0) log(`  fetch warning: ${r.stderr.trim().split("\n").slice(-2).join(" ")}`);
-  }
+  fetchPrHeads(repo, need.map(p => p.number), log);
 }
 const facts = loadFacts(repo, "origin/main");
 
