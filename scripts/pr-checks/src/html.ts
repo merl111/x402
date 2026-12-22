@@ -168,7 +168,7 @@ ul.f.why li > div > div{overflow:hidden;text-overflow:ellipsis;white-space:nowra
 .check{margin-top:10px}
 .check h4{margin:6px 0 4px;font-size:13px;display:flex;gap:8px;align-items:center}
 .status{font-size:11.5px;font-weight:600;padding:0 6px;border-radius:4px;background:var(--chip);color:var(--muted)}
-.status.flagged{background:var(--wire-bg);color:var(--wire)}.status.ok{background:var(--ok-bg);color:var(--ok)}.status.error{background:var(--err-bg);color:var(--err)}
+.status.flagged{background:var(--wire-bg);color:var(--wire)}.status.ok{background:var(--ok-bg);color:var(--ok)}.status.error,.status.incomplete{background:var(--err-bg);color:var(--err)}
 .note{color:var(--muted);font-size:12.5px;margin:0 0 4px}
 ul.f{margin:0;padding:0;list-style:none}
 ul.f li{padding:4px 0;border-top:1px dashed var(--line);display:grid;grid-template-columns:72px 1fr;gap:8px}

@@ -7,8 +7,8 @@
  *                  [--out DIR] [--fail-on breaking|review|never] [--keep-worktrees] [--force] [--sandbox]
  *
  * Compares merge-base(base, head) with head, like GitHub's "Files changed"
- * view. Writes report.json, report.md and labels.txt to --out and prints the
- * Markdown to stdout.
+ * view. Writes report.json, report.md, labels.txt and undecided.txt (labels
+ * whose check could not run completely) to --out and prints the Markdown to stdout.
  *
  * Checks:
  *   wire     Zod schemas -> JSON Schema diff + payment header names   label: wire-breaking
@@ -23,7 +23,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { config } from "../pr-checks.config.ts";
 import { changedFiles, mergeBase, revParse, Worktrees } from "./lib/git.ts";
-import { errored, toMarkdown, type CheckResult, type Report } from "./lib/report.ts";
+import { errored, toMarkdown, undecidedLabels, type CheckResult, type Report } from "./lib/report.ts";
 import { wireCheck } from "./checks/wire/index.ts";
 import { signingCheck } from "./checks/signing.ts";
 import { inventoryCheck } from "./checks/inventory.ts";
@@ -163,6 +163,8 @@ mkdirSync(out, { recursive: true });
 writeFileSync(path.join(out, "report.json"), JSON.stringify(report, null, 2));
 writeFileSync(path.join(out, "report.md"), md);
 writeFileSync(path.join(out, "labels.txt"), labels.join("\n") + (labels.length ? "\n" : ""));
+const undecided = undecidedLabels(results);
+writeFileSync(path.join(out, "undecided.txt"), undecided.join("\n") + (undecided.length ? "\n" : ""));
 process.stdout.write(md);
 
 const failOn = values["fail-on"];

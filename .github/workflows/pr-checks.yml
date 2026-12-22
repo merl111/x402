@@ -2,8 +2,9 @@
 # pr-checks-label.yml.
 #
 # The checker always runs from the base branch, never from the PR: a PR that
-# edits scripts/pr-checks cannot change how it is itself checked (its changes
-# take effect once merged).
+# edits scripts/pr-checks does not change how it is itself checked (its changes
+# take effect once merged). A PR can still edit this workflow file, which
+# GitHub runs from the PR, so part 2 trusts nothing that comes from here.
 #
 # Split on purpose, so that it is safe on PRs from forks (most x402 PRs):
 #   this workflow   runs on `pull_request`, checks out and runs the PR's code
@@ -130,12 +131,17 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           out="$GITHUB_WORKSPACE/pr-checks-out"
+          code=0
           timeout 40m npx tsx src/cli.ts \
             --repo "$GITHUB_WORKSPACE/x402" \
             --base "origin/$BASE_REF" \
             --head "$HEAD_SHA" \
             --out "$out" \
-            --fail-on never
+            --fail-on never || code=$?
+          # 3: a check crashed. The others ran and the report names it, so it
+          # is still uploaded. Anything else (124: timeout) left no report;
+          # the label workflow then says so on the PR.
+          if [ "$code" -ne 0 ] && [ "$code" -ne 3 ]; then exit "$code"; fi
           echo "$PR_NUMBER" > "$out/pr-number.txt"
           echo "$HEAD_SHA" > "$out/head-sha.txt"
           cat "$out/report.md" >> "$GITHUB_STEP_SUMMARY"

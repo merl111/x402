@@ -51,6 +51,40 @@ export function checkLabels(names: string[], cfg: LabelConfig): string[] {
 /** All PR labels the check stage owns. */
 export const managedCheckLabels = (cfg: LabelConfig) => [...new Set(Object.values(cfg.checks))].sort();
 
+/** Checks that only read git: the label workflow runs them itself, so a PR cannot influence them. */
+export const TRUSTED_CHECK_LABELS = ["touches-signing", "new-scheme", "new-mechanism"];
+
+/**
+ * What the check stage sets, from the analyze job's artifact (untrusted) and
+ * the label workflow's own run of the trusted checks (undefined if that failed).
+ * A label whose state is unknown is not managed, so it stays as it is.
+ */
+export function checkStagePlan(current: string[], artifact: { labels: string[]; undecided: string[] }, trusted: string[] | undefined, cfg: LabelConfig): { add: string[]; remove: string[] } {
+  const names = [...artifact.labels.filter(n => !TRUSTED_CHECK_LABELS.includes(n)), ...(trusted ?? [])];
+  const unknown = new Set(checkLabels([...artifact.undecided.filter(n => !TRUSTED_CHECK_LABELS.includes(n)), ...(trusted ? [] : TRUSTED_CHECK_LABELS)], cfg));
+  return syncPlan(current, checkLabels(names, cfg), managedCheckLabels(cfg).filter(l => !unknown.has(l)));
+}
+
+export interface RebasePr {
+  createdAt: string;
+  mergeable: string;
+  labels: string[];
+}
+
+/**
+ * What the sweep over all open PRs does with one of them. PRs opened before
+ * `since` (when the workflow reached the base branch) are left alone, or with
+ * `all` get the label but never a comment.
+ */
+export function rebaseAction(p: RebasePr, label: string, since: number, all: boolean): "set" | "label-only" | "clear" | "none" {
+  const isNew = Date.parse(p.createdAt) >= since;
+  if (!isNew && !all) return "none";
+  const has = p.labels.includes(label);
+  if (p.mergeable === "CONFLICTING" && !has) return isNew ? "set" : "label-only";
+  if (p.mergeable === "MERGEABLE" && has) return "clear";
+  return "none";
+}
+
 /** Labels to add and remove so that, within `managed`, exactly `want` is set. */
 export function syncPlan(current: string[], want: string[], managed: string[]): { add: string[]; remove: string[] } {
   const cur = new Set(current);
@@ -122,6 +156,18 @@ export function labelReasons(paths: string[], rules: Record<string, string[]>, r
     }
   }
   return out;
+}
+
+/** Replaces the report while the analyze run for the PR's head commit gave none. */
+export function noReportComment(marker: string, sha: string, runUrl: string): string {
+  return [
+    marker,
+    "## x402 PR checks",
+    "",
+    `❌ The checks did not finish for ${sha.slice(0, 9)} ([run](${runUrl})), so there is no wire or API result for this commit. The \`breaking-wire\`, \`breaking-api\` and \`spec-drift\` labels may be out of date.`,
+    "",
+    "Push again or re-run the workflow to retry.",
+  ].join("\n");
 }
 
 /** The comment on a PR with merge conflicts. */

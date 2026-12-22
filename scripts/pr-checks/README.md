@@ -66,6 +66,8 @@ Every finding has a severity:
 - **review**: breaks older peers only once the new thing is used (a new enum value, a widened type, a field made optional, a new required interface member). The signing check reports only this level, and its label fires on it.
 - **info**: purely additive.
 
+A check that cannot compare part of a PR, for example because its code does not build, has the status `incomplete` instead of `ok`, and the report says so at the top. Its labels are then left as they are on the PR (`undecided.txt`).
+
 A PR that changes only Markdown or MDX skips the API checks (`src/lib/docs-only.ts`); both names of a renamed file count. `--force` runs them anyway.
 
 ### TypeScript API check
@@ -113,7 +115,7 @@ npx tsx src/cli.ts --checks wire,signing --base origin/main --head pr-1234
 - `--repo PATH`: the x402 clone. Default: `./repo` if it exists, else the x402 checkout this folder is in.
 - `--base REF`, `--head REF`: compares `merge-base(base, head)` with `head`, like GitHub's "Files changed" tab.
 - `--checks wire,api,signing`: which checks to run.
-- `--out DIR`: where `report.json`, `report.md` (the PR comment) and `labels.txt` go. Default `out/`.
+- `--out DIR`: where `report.json`, `report.md` (the PR comment), `labels.txt` and `undecided.txt` go. Default `out/`.
 - `--fail-on never|breaking|review`: sets the exit code. Default `never`. The exit code is 3 when a check itself errored.
 - `--keep-worktrees`: keep `.work/base` and `.work/head` for debugging.
 - `--force`: run the API checks on a Markdown-only PR too.
@@ -126,9 +128,11 @@ Two workflows:
 
 - **`.github/workflows/pr-checks.yml`** runs on `pull_request`. It checks out the PR head, and the checker from the base commit (a sparse checkout of `scripts/pr-checks`), so a PR that edits the checker cannot change how it is checked. It runs `src/cli.ts`, writes `report.md` to the job summary and uploads `report.md`, `labels.txt`, the PR number and the head SHA as an artifact. It runs the PR's code, so it has a read-only token and no secrets. On a push to main that touches `typescript/` or the checker, the `warm-cache` job saves the base-side API reports and the pnpm store with `actions/cache`; PRs only restore them. While the base branch has no checker, the job does nothing.
 - **`.github/workflows/pr-checks-label.yml`** sets labels and comments with a write token, so it works on PRs from forks. It never checks out or runs PR code, only `src/ci/label.ts` from the default branch.
-  - `pull_request_target`: area labels from the PR's changed files, synced (labels that no longer match are removed); the commit-signing check (`unverified` label and a sticky comment while any commit is unverified, and the job fails); `needs-rebase` while the PR conflicts with its base.
-  - `push` to main: `needs-rebase` for every open PR (`--stage rebase`).
-  - `workflow_run` after the analyze workflow: check labels and the report comment from the artifact. The artifact is untrusted: the PR number must have the run's head commit, only names from `config.labels.checks` become labels, and the comment must start with the `<!-- x402-pr-checks -->` marker.
+  - `pull_request_target`: area labels from the PR's changed files, synced (labels that no longer match are removed); the commit-signing check (`unverified` label and a sticky comment while any commit is unverified, and the job fails); `touches-signing`, `new-scheme` and `new-mechanism`, which only need git; `needs-rebase` while the PR conflicts with its base.
+  - `push` to main: `needs-rebase` for open PRs that now conflict (`--stage rebase`). PRs opened before the workflow reached main are left alone. To label those too, run the workflow by hand with `all_prs`: it sets the label but never comments on them.
+  - `workflow_run` after the analyze workflow: check labels and the report comment from the artifact. The artifact is untrusted: the PR number must have the run's head commit, only names from `config.labels.checks` become labels, and the comment must start with the `<!-- x402-pr-checks -->` marker. When the run failed or timed out, the comment says that there is no result for that commit.
+
+GitHub blocks `pull_request_target` in public repositories by default since 2 December 2026. The repository needs an Actions policy (Settings → Actions → Policies) for `.github/workflows/pr-checks-label.yml` that allows `pull_request_target`, `workflow_run`, `push` and `workflow_dispatch`.
 
 `--dry-run` only reads from GitHub and prints what it would change:
 
@@ -227,7 +231,7 @@ The wire check imports the PR's Zod schemas and pydantic models (`uvx` installs 
 In CI the analyze workflow has no secrets and a read-only token (`persist-credentials: false`); the worst a PR can do is lie in its own artifact. The label workflow, which has the write token, never runs PR code, and:
 
 - takes only label names from the config's fixed list, and only for the PR and head SHA it was triggered for;
-- re-runs signing and inventory itself on the PR's commits (read as git objects), so `touches-signing`, `new-scheme` and `new-mechanism` cannot be suppressed. `breaking-wire`, `breaking-api` and `spec-drift` come from the analyze job, so a PR that tampers with the checker can hide them: they are a hint for reviewers, not a gate;
+- runs signing and inventory itself on the PR's commits (read as git objects), on `pull_request_target` and so whatever happens to the analyze run, so `touches-signing`, `new-scheme` and `new-mechanism` cannot be suppressed. `breaking-wire`, `breaking-api` and `spec-drift` come from the analyze job, so a PR that tampers with the checker can hide them: they are a hint for reviewers, not a gate;
 - breaks `@mentions` in the report comment. The rest of the comment text comes from the artifact, so a PR that tampers with the checker can also change what the comment says.
 
 No workflow reads a secret. Keep the repository setting that requires approval before workflows run on PRs from first-time contributors.

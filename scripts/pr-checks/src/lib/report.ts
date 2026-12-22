@@ -49,8 +49,12 @@ export interface CheckResult {
   /** Stable id, e.g. "wire", "api-ts", "signing". */
   id: string;
   title: string;
-  /** "ok" = ran and nothing to report, "flagged" = has breaking/review findings. */
-  status: "ok" | "flagged" | "skipped" | "error";
+  /**
+   * "ok" = ran and nothing to report, "flagged" = has breaking/review findings,
+   * "incomplete" = part of it could not run on this PR (the code does not
+   * build, say), so "nothing found" means nothing; "error" = the check crashed.
+   */
+  status: "ok" | "flagged" | "skipped" | "incomplete" | "error";
   /** Labels this check wants on the PR (only when flagged). */
   labels: string[];
   findings: Finding[];
@@ -71,6 +75,19 @@ export interface Report {
   skipped?: string;
 }
 
+/** Findings that say a check could not compare something. */
+const COULD_NOT_RUN = new Set(["schema-export-failed", "apidiff-failed", "griffe-failed", "build-failed", "api-extractor-failed"]);
+
+/** Whether part of a check did not run. Also true for a flagged check that found something in the rest. */
+export const isIncomplete = (r: CheckResult) => r.status === "error" || r.status === "incomplete" || r.findings.some(f => COULD_NOT_RUN.has(f.code));
+
+/** Labels (as the checks name them) that cannot be ruled out, because their check did not run completely. */
+export function undecidedLabels(results: CheckResult[]): string[] {
+  const set = new Set(results.flatMap(r => r.labels));
+  const out = results.filter(isIncomplete).flatMap(r => (r.id === "wire" ? ["wire-breaking", "spec-drift"] : r.id.startsWith("api") ? ["api-breaking"] : []));
+  return [...new Set(out)].filter(l => !set.has(l)).sort();
+}
+
 export function finalize(
   id: string,
   title: string,
@@ -83,7 +100,7 @@ export function finalize(
   return {
     id,
     title,
-    status: flagged ? "flagged" : "ok",
+    status: flagged ? "flagged" : findings.some(f => COULD_NOT_RUN.has(f.code)) ? "incomplete" : "ok",
     labels: flagged ? [label] : [],
     findings,
     note: opts.note,
@@ -103,6 +120,7 @@ const ICON: Record<CheckResult["status"], string> = {
   ok: "✅",
   flagged: "⚠️",
   skipped: "⏭️",
+  incomplete: "❌",
   error: "❌",
 };
 
@@ -124,6 +142,11 @@ export function toMarkdown(r: Report, maxPerCheck = 40, repoSlug = "x402-foundat
   }
   out.push(r.labels.length ? `**Labels:** ${r.labels.map(l => `\`${l}\``).join(" ")}` : "**Labels:** none");
   out.push("");
+  const incomplete = r.results.filter(isIncomplete);
+  if (incomplete.length) {
+    out.push(`**Could not run completely:** ${incomplete.map(c => c.title).join(", ")}. A missing label does not mean that nothing breaks: see the findings below, fix the build and push again.`);
+    out.push("");
+  }
   out.push("| Check | Result | Breaking | Review | Info |");
   out.push("|---|---|---|---|---|");
   for (const c of r.results) {
@@ -148,7 +171,7 @@ export function toMarkdown(r: Report, maxPerCheck = 40, repoSlug = "x402-foundat
     const shown = all.slice(0, maxPerCheck);
     if (shown.length) {
       out.push("");
-      out.push(`<details${c.status === "flagged" ? " open" : ""}><summary>Findings (${c.findings.length})</summary>`);
+      out.push(`<details${c.status === "flagged" || isIncomplete(c) ? " open" : ""}><summary>Findings (${c.findings.length})</summary>`);
       out.push("");
       for (const g of shown) {
         const f = g[0];

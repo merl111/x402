@@ -8,15 +8,20 @@
  *       area labels from the PR's changed files (synced), and the
  *       commit-signing check: `unverified` label plus a sticky comment while
  *       any commit is unverified; exits 1 then.
- *       Also `needs-rebase` plus a comment to the author while the PR has
+ *       Also the checks that only read git (touches-signing, new-scheme,
+ *       new-mechanism), and `needs-rebase` plus a comment to the author while the PR has
  *       merge conflicts (removed again, with the comment, once it merges).
- *   tsx src/ci/label.ts --stage rebase [--dry-run]
- *       the same merge-conflict check for every open PR (after a push to the
- *       base branch, a PR can start to conflict without any event of its own).
+ *   tsx src/ci/label.ts --stage rebase [--all-prs] [--dry-run]
+ *       the same merge-conflict check for open PRs (after a push to the base
+ *       branch, a PR can start to conflict without any event of its own). Only
+ *       PRs opened since the label workflow reached the base branch; with
+ *       --all-prs older ones get the label too, but never a comment.
  *   tsx src/ci/label.ts --stage checks --artifact DIR --head-sha SHA [--dry-run]
  *       check labels from the analyze job's labels.txt (only names in
  *       config.labels.checks) and the sticky report comment. The PR number in
  *       the artifact must have SHA as its head.
+ *   tsx src/ci/label.ts --stage no-report --head-sha SHA --head-owner O --head-branch B --run-url URL [--dry-run]
+ *       the analyze run ended without a report: say so in the report comment.
  *
  * Uses `gh` (GH_TOKEN, GH_REPO). --dry-run only reads from GitHub and prints
  * what it would change. --repo is the x402 checkout of the base branch, used
@@ -31,12 +36,15 @@ import { defaultRepo } from "../lib/default-repo.ts";
 import { run } from "../lib/git.ts";
 import {
   checkLabels,
-  managedCheckLabels,
   networksAt,
   pathLabels,
   pathRules,
+  checkStagePlan,
   needsRebaseComment,
+  noReportComment,
+  rebaseAction,
   syncPlan,
+  TRUSTED_CHECK_LABELS,
   unverifiedComment,
   type CommitInfo,
 } from "../lib/labels.ts";
@@ -48,6 +56,10 @@ const { values } = parseArgs({
     pr: { type: "string" },
     artifact: { type: "string" },
     "head-sha": { type: "string" },
+    "head-owner": { type: "string" },
+    "head-branch": { type: "string" },
+    "run-url": { type: "string" },
+    "all-prs": { type: "boolean", default: false },
     repo: { type: "string", default: defaultRepo(toolRoot) },
     "base-ref": { type: "string", default: "HEAD" },
     "repo-slug": { type: "string", default: process.env.GH_REPO ?? config.batch.repoSlug },
@@ -145,21 +157,19 @@ function stagePaths(): number {
   applySync(pr, syncPlan(current, want, managed));
   const ok = mergeable(pr, info);
   syncRebase(pr, info.user?.login, info.base?.ref ?? "main", ok);
-  // A conflicting PR gets no analyze run (GitHub runs no pull_request
-  // workflow without a test merge), so the checks stage never comes. The
-  // checks that only read git run here instead: touches-signing, new-scheme,
-  // new-mechanism. Wire and API labels wait for the rebase.
-  if (ok === false && info.head?.sha) {
-    const trusted = trustedCheckLabels(pr, info.head.sha);
-    if (trusted) {
-      const mine = TRUSTED_CHECK_LABELS.map(n => cfg.checks[n]).filter(Boolean);
-      applySync(pr, syncPlan(currentLabels(pr), checkLabels(trusted, cfg), mine));
-    }
+  // Run here for every PR, not only in the checks stage: that one depends on
+  // the analyze run, which a PR can make fail (it runs the PR's own workflow
+  // file) and which GitHub does not start at all while the PR conflicts.
+  const trusted = info.head?.sha ? trustedCheckLabels(pr, info.head.sha) : undefined;
+  if (trusted) {
+    applySync(pr, syncPlan(currentLabels(pr), checkLabels(trusted, cfg), checkLabels(TRUSTED_CHECK_LABELS, cfg)));
+  } else {
+    console.error(`#${pr}: the signing and inventory checks did not run, their labels are unchanged`);
   }
 
   if (!unverified.length) {
     console.log(`#${pr}: all ${commits.length} commits are verified`);
-    return 0;
+    return trusted ? 0 : 1;
   }
   stickyComment(pr, u.marker, unverifiedComment(cfg, info.user?.login ?? "contributor", commits));
   console.log(`#${pr}: ${unverified.length} of ${commits.length} commits unverified`);
@@ -181,15 +191,12 @@ function stageChecks(): number {
     console.log(`#${pr}: head is ${head}, the run checked ${runHead || "?"}: pushed since, or not this PR. Skipping.`);
     return 0;
   }
-  const untrusted = existsSync(path.join(dir, "labels.txt")) ? readFileSync(path.join(dir, "labels.txt"), "utf8").split("\n").map(s => s.trim()) : [];
+  const lines = (f: string) => (existsSync(path.join(dir, f)) ? readFileSync(path.join(dir, f), "utf8").split("\n").map(x => x.trim()) : []);
   // Signing and inventory only read git, so they are re-run here on the PR's
-  // commits (fetched as data, never checked out or executed). A PR cannot
-  // forge those labels away; wire and API labels must come from the analyze
-  // job, which ran PR code.
-  const trusted = trustedCheckLabels(pr, head);
-  const names = trusted ? [...untrusted.filter(n => !TRUSTED_CHECK_LABELS.includes(n)), ...trusted] : untrusted;
-  const want = checkLabels(names, cfg);
-  applySync(pr, syncPlan(currentLabels(pr), want, managedCheckLabels(cfg)));
+  // commits (fetched as data, never checked out or executed) and what the
+  // artifact says about them is ignored. Wire and API labels must come from
+  // the analyze job, which ran PR code.
+  applySync(pr, checkStagePlan(currentLabels(pr), { labels: lines("labels.txt"), undecided: lines("undecided.txt") }, trustedCheckLabels(pr, head), cfg));
 
   const md = existsSync(path.join(dir, "report.md")) ? readFileSync(path.join(dir, "report.md"), "utf8").slice(0, MAX_COMMENT) : "";
   if (!md.startsWith(REPORT_MARKER)) {
@@ -198,6 +205,26 @@ function stageChecks(): number {
   }
   // Written by PR code: no @mentions (they would notify people as the bot).
   stickyComment(pr, REPORT_MARKER, md.replace(/@(?=[A-Za-z0-9_-])/g, "@\u200b"));
+  return 0;
+}
+
+/** The analyze run gave no artifact: replace the report comment, which is about an older commit. */
+function stageNoReport(): number {
+  const sha = values["head-sha"] ?? "";
+  const owner = values["head-owner"];
+  const branch = values["head-branch"];
+  if (!/^[0-9a-f]{40}$/.test(sha) || !owner || !branch) throw new Error("--stage no-report needs --head-sha, --head-owner and --head-branch");
+  // The run names no PR when it comes from a fork, so find it by its head.
+  const prs = ghList(`repos/${slug}/pulls?state=open&per_page=100&head=${encodeURIComponent(`${owner}:${branch}`)}`).filter(p => p.head?.sha === sha);
+  if (!prs.length) console.log(`no open PR has ${sha} as its head: pushed since, or closed`);
+  for (const p of prs) {
+    // The analyze job does nothing while the PR's base has no checker.
+    if (run("git", ["-C", values.repo!, "cat-file", "-e", `${p.base?.sha}:scripts/pr-checks/package.json`]).code !== 0) {
+      console.log(`#${p.number}: no checker on its base commit, no report expected`);
+      continue;
+    }
+    stickyComment(p.number, REPORT_MARKER, noReportComment(REPORT_MARKER, sha, values["run-url"] ?? ""));
+  }
   return 0;
 }
 
@@ -212,7 +239,7 @@ function mergeable(pr: number, info?: any): boolean | undefined {
 }
 
 /** Set or clear `needs-rebase` and its comment. Unknown state: leave everything as it is. */
-function syncRebase(pr: number, author: string | undefined, base: string, ok: boolean | undefined, labels?: string[]) {
+function syncRebase(pr: number, author: string | undefined, base: string, ok: boolean | undefined, labels?: string[], comment = true) {
   const r = cfg.needsRebase;
   if (ok === undefined) {
     console.log(`#${pr}: mergeability unknown, ${r.label} unchanged`);
@@ -220,11 +247,13 @@ function syncRebase(pr: number, author: string | undefined, base: string, ok: bo
   }
   const has = (labels ?? currentLabels(pr)).includes(r.label);
   if (!ok) {
+    // Comment first: the sweep skips PRs that have the label, so a comment
+    // that failed after the label was set would never be retried.
+    if (comment) stickyComment(pr, r.marker, needsRebaseComment(cfg, author, base));
     if (!has) {
       ensureLabel(r.label, r.color, r.description);
       write(`#${pr}: add label ${r.label}`, ["api", "-X", "POST", `repos/${slug}/issues/${pr}/labels`, "-f", `labels[]=${r.label}`]);
     }
-    stickyComment(pr, r.marker, needsRebaseComment(cfg, author, base));
     return;
   }
   if (has) {
@@ -234,10 +263,20 @@ function syncRebase(pr: number, author: string | undefined, base: string, ok: bo
   }
 }
 
-/** Every open PR: merge-conflict label and comment. */
+/**
+ * When the label workflow reached the base branch (ms), from the checkout's
+ * history. Unknown (a shallow clone): infinity, so no PR counts as new.
+ */
+function workflowSince(): number {
+  const r = run("git", ["-C", values.repo!, "log", "--first-parent", "--diff-filter=A", "--format=%cI", "HEAD", "--", cfg.workflowFile]);
+  const t = Date.parse(r.stdout.trim().split("\n").pop() ?? "");
+  return Number.isNaN(t) ? Infinity : t;
+}
+
+/** Open PRs: merge-conflict label and comment (src/lib/labels.ts, rebaseAction). */
 function stageRebase(): number {
   const [owner, name] = slug.split("/");
-  const query = `query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{number mergeable baseRefName author{login} labels(first:100){nodes{name}}}}}}`;
+  const query = `query($owner:String!,$name:String!,$after:String){repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:100,after:$after){pageInfo{hasNextPage endCursor} nodes{number createdAt mergeable baseRefName author{login} labels(first:100){nodes{name}}}}}}`;
   const list = () => {
     const out: any[] = [];
     let after: string | undefined;
@@ -255,21 +294,26 @@ function stageRebase(): number {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30_000);
     prs = list();
   }
-  let conflicting = 0;
+  const since = workflowSince();
+  const all = values["all-prs"]!;
+  console.log(`PRs opened before ${Number.isFinite(since) ? new Date(since).toISOString() : "now"}: ${all ? "label only, no comment" : "left alone"}`);
+  let failed = 0;
   for (const p of prs) {
-    const ok = p.mergeable === "MERGEABLE" ? true : p.mergeable === "CONFLICTING" ? false : undefined;
     const labels = p.labels.nodes.map((l: any) => l.name);
-    if (ok === false) conflicting++;
-    // Only touch PRs whose state changed: a conflicting PR that has the label keeps its comment.
-    if ((ok === false && labels.includes(cfg.needsRebase.label)) || (ok === true && !labels.includes(cfg.needsRebase.label)) || ok === undefined) continue;
-    syncRebase(p.number, p.author?.login, p.baseRefName, ok, labels);
+    const action = rebaseAction({ createdAt: p.createdAt, mergeable: p.mergeable, labels }, cfg.needsRebase.label, since, all);
+    if (action === "none") continue;
+    try {
+      syncRebase(p.number, p.author?.login, p.baseRefName, action === "clear", labels, action === "set");
+    } catch (e) {
+      // One PR must not stop the others; the next push to main tries it again.
+      failed++;
+      console.error(`#${p.number}: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
-  console.log(`${prs.length} open PRs, ${conflicting} with merge conflicts, ${prs.filter(p => p.mergeable === "UNKNOWN").length} unknown`);
-  return 0;
+  const count = (m: string) => prs.filter(p => p.mergeable === m).length;
+  console.log(`${prs.length} open PRs, ${count("CONFLICTING")} with merge conflicts, ${count("UNKNOWN")} unknown, ${failed} failed`);
+  return failed ? 1 : 0;
 }
-
-/** Labels of the checks that never run PR code. */
-const TRUSTED_CHECK_LABELS = ["touches-signing", "new-scheme", "new-mechanism"];
 
 /** Run signing + inventory on the PR's head commit in the trusted checkout; undefined if that is not possible. */
 function trustedCheckLabels(pr: number, head: string): string[] | undefined {
@@ -278,7 +322,7 @@ function trustedCheckLabels(pr: number, head: string): string[] | undefined {
   if (!baseRef || !/^[A-Za-z0-9._/-]+$/.test(baseRef)) return undefined;
   const f = run("git", ["-C", repo, "fetch", "--quiet", "--no-tags", "origin", `+refs/pull/${pr}/head:refs/x402-pr-checks/trusted/${pr}`, `+refs/heads/${baseRef}:refs/remotes/origin/${baseRef}`]);
   if (f.code !== 0 || run("git", ["-C", repo, "cat-file", "-e", `${head}^{commit}`]).code !== 0) {
-    console.log(`#${pr}: could not fetch the PR commits (${f.stderr.trim().slice(0, 200)}); using the analyze job's labels`);
+    console.log(`#${pr}: could not fetch the PR commits (${f.stderr.trim().slice(0, 200)})`);
     return undefined;
   }
   const out = path.join(toolRoot, ".work", "trusted-checks");
@@ -292,8 +336,9 @@ function trustedCheckLabels(pr: number, head: string): string[] | undefined {
 try {
   if (values.stage === "paths") process.exit(stagePaths());
   if (values.stage === "checks") process.exit(stageChecks());
+  if (values.stage === "no-report") process.exit(stageNoReport());
   if (values.stage === "rebase") process.exit(stageRebase());
-  console.error("usage: label.ts --stage paths --pr N | --stage rebase | --stage checks --artifact DIR --head-sha SHA  [--dry-run]");
+  console.error("usage: label.ts --stage paths --pr N | --stage rebase [--all-prs] | --stage checks --artifact DIR --head-sha SHA | --stage no-report --head-sha SHA --head-owner O --head-branch B --run-url URL  [--dry-run]");
   process.exit(2);
 } catch (e) {
   console.error(e instanceof Error ? e.message : String(e));

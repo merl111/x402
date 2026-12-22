@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { config } from "../pr-checks.config.ts";
-import { checkLabels, managedCheckLabels, pathLabels, pathRules, syncPlan, unverifiedComment } from "../src/lib/labels.ts";
+import { checkLabels, checkStagePlan, managedCheckLabels, pathLabels, pathRules, rebaseAction, syncPlan, unverifiedComment } from "../src/lib/labels.ts";
 
 const rules = pathRules(config.labels, ["evm", "svm"]);
 
@@ -132,5 +132,43 @@ describe("needsRebaseComment", () => {
     expect(c).toContain("@alice this PR has merge conflicts with `main`");
     expect(c).toContain("Maintainers will not review it");
     expect(needsRebaseComment(config.labels, undefined, "main")).not.toContain("@");
+  });
+});
+
+describe("check stage", () => {
+  const plan = (current: string[], labels: string[], undecided: string[], trusted?: string[]) => checkStagePlan(current, { labels, undecided }, trusted, config.labels);
+  it("ignores what the artifact says about the trusted checks", () => {
+    expect(plan([], ["new-scheme"], [], ["touches-signing"])).toEqual({ add: ["touches-signing"], remove: [] });
+    expect(plan(["touches-signing"], [], ["touches-signing"], [])).toEqual({ add: [], remove: ["touches-signing"] });
+  });
+  it("leaves the trusted labels alone when those checks did not run", () => {
+    expect(plan(["touches-signing", "breaking-api"], [], [], undefined)).toEqual({ add: [], remove: ["breaking-api"] });
+  });
+  it("keeps a label whose check could not run completely", () => {
+    expect(plan(["breaking-api", "breaking-wire"], [], ["api-breaking"], [])).toEqual({ add: [], remove: ["breaking-wire"] });
+  });
+});
+
+describe("merge-conflict sweep", () => {
+  const since = Date.parse("2027-01-10T00:00:00Z");
+  const pr = (createdAt: string, mergeable: string, labels: string[] = []) => ({ createdAt, mergeable, labels });
+  const act = (p: ReturnType<typeof pr>, all = false) => rebaseAction(p, "needs-rebase", since, all);
+  const older = "2026-12-01T00:00:00Z";
+  const newer = "2027-01-11T00:00:00Z";
+  it("leaves PRs opened before the workflow alone", () => {
+    expect(act(pr(older, "CONFLICTING"))).toBe("none");
+    expect(act(pr(older, "MERGEABLE", ["needs-rebase"]))).toBe("none");
+  });
+  it("never comments on them, even with --all-prs", () => {
+    expect(act(pr(older, "CONFLICTING"), true)).toBe("label-only");
+  });
+  it("labels and comments on new PRs, once", () => {
+    expect(act(pr(newer, "CONFLICTING"))).toBe("set");
+    expect(act(pr(newer, "CONFLICTING", ["needs-rebase"]))).toBe("none");
+    expect(act(pr(newer, "MERGEABLE", ["needs-rebase"]))).toBe("clear");
+    expect(act(pr(newer, "UNKNOWN"))).toBe("none");
+  });
+  it("treats every PR as old when the workflow's date is unknown", () => {
+    expect(rebaseAction(pr(newer, "CONFLICTING"), "needs-rebase", Infinity, false)).toBe("none");
   });
 });
