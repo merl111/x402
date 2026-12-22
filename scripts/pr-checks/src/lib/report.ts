@@ -116,14 +116,6 @@ export function errored(id: string, title: string, err: unknown): CheckResult {
   return { id, title, status: "error", labels: [], findings: [], note };
 }
 
-const ICON: Record<CheckResult["status"], string> = {
-  ok: "✅",
-  flagged: "⚠️",
-  skipped: "⏭️",
-  incomplete: "❌",
-  error: "❌",
-};
-
 const SEV_ORDER: Severity[] = ["breaking", "review", "info"];
 
 export function toMarkdown(r: Report, maxPerCheck = 40, repoSlug = "x402-foundation/x402"): string {
@@ -132,7 +124,7 @@ export function toMarkdown(r: Report, maxPerCheck = 40, repoSlug = "x402-foundat
   out.push("## x402 PR checks");
   out.push("");
   out.push(
-    `Compared \`${r.base}\` (${r.baseSha.slice(0, 9)}) → \`${r.head}\` (${r.headSha.slice(0, 9)}), ${r.changedFiles} changed files.`,
+    `Compared \`${r.base}\` (${r.baseSha.slice(0, 9)}) to \`${r.head}\` (${r.headSha.slice(0, 9)}), ${r.changedFiles} changed files.`,
   );
   out.push("");
   if (r.skipped) {
@@ -151,12 +143,12 @@ export function toMarkdown(r: Report, maxPerCheck = 40, repoSlug = "x402-foundat
   out.push("|---|---|---|---|---|");
   for (const c of r.results) {
     const n = (s: Severity) => c.findings.filter(f => f.severity === s).length;
-    out.push(`| ${c.title} | ${ICON[c.status]} ${c.status} | ${n("breaking")} | ${n("review")} | ${n("info")} |`);
+    out.push(`| ${c.title} | ${c.status} | ${n("breaking")} | ${n("review")} | ${n("info")} |`);
   }
   for (const c of r.results) {
     if (!c.findings.length && !c.note) continue;
     out.push("");
-    out.push(`### ${ICON[c.status]} ${c.title}`);
+    out.push(`### ${c.title}`);
     if (c.note) out.push(`_${c.note}_`);
     const sorted = [...c.findings].sort(
       (a, b) => SEV_ORDER.indexOf(a.severity) - SEV_ORDER.indexOf(b.severity),

@@ -164,7 +164,7 @@ export function noReportComment(marker: string, sha: string, runUrl: string): st
     marker,
     "## x402 PR checks",
     "",
-    `❌ The checks did not finish for ${sha.slice(0, 9)} ([run](${runUrl})), so there is no wire or API result for this commit. The \`breaking-wire\`, \`breaking-api\` and \`spec-drift\` labels may be out of date.`,
+    `The checks did not finish for ${sha.slice(0, 9)} ([run](${runUrl})), so there is no wire or API result for this commit. The \`breaking-wire\`, \`breaking-api\` and \`spec-drift\` labels may be out of date.`,
     "",
     "Push again or re-run the workflow to retry.",
   ].join("\n");

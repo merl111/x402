@@ -24,3 +24,9 @@ describe("checks that could not run", () => {
     expect(undecidedLabels([api([])])).toEqual([]);
   });
 });
+
+it("the report uses words for the status, no icons", () => {
+  const r = md([api([]), api([failed]), api([removed]), errored("wire", "Wire", "boom")]);
+  expect(r).toMatch(/\| ok \|[^]*\| incomplete \|[^]*\| flagged \|[^]*\| error \|/);
+  expect(r).not.toMatch(/\p{Extended_Pictographic}/u);
+});
