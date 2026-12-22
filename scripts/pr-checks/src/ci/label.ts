@@ -14,7 +14,7 @@
  *   tsx src/ci/label.ts --stage rebase [--all-prs] [--dry-run]
  *       the same merge-conflict check for open PRs (after a push to the base
  *       branch, a PR can start to conflict without any event of its own). Only
- *       PRs opened since the label workflow reached the base branch; with
+ *       PRs opened since this tool reached the base branch; with
  *       --all-prs older ones get the label too, but never a comment.
  *   tsx src/ci/label.ts --stage checks --artifact DIR --head-sha SHA [--dry-run]
  *       check labels from the analyze job's labels.txt (only names in
@@ -264,11 +264,11 @@ function syncRebase(pr: number, author: string | undefined, base: string, ok: bo
 }
 
 /**
- * When the label workflow reached the base branch (ms), from the checkout's
+ * When this tool reached the base branch (ms), from the checkout's
  * history. Unknown (a shallow clone): infinity, so no PR counts as new.
  */
-function workflowSince(): number {
-  const r = run("git", ["-C", values.repo!, "log", "--first-parent", "--diff-filter=A", "--format=%cI", "HEAD", "--", cfg.workflowFile]);
+function toolSince(): number {
+  const r = run("git", ["-C", values.repo!, "log", "--first-parent", "--diff-filter=A", "--format=%cI", "HEAD", "--", cfg.sinceFile]);
   const t = Date.parse(r.stdout.trim().split("\n").pop() ?? "");
   return Number.isNaN(t) ? Infinity : t;
 }
@@ -294,7 +294,7 @@ function stageRebase(): number {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30_000);
     prs = list();
   }
-  const since = workflowSince();
+  const since = toolSince();
   const all = values["all-prs"]!;
   console.log(`PRs opened before ${Number.isFinite(since) ? new Date(since).toISOString() : "now"}: ${all ? "label only, no comment" : "left alone"}`);
   let failed = 0;

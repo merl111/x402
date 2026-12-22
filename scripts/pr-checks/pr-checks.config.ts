@@ -287,8 +287,11 @@ export const config = {
       description: "Conflicts with the base branch: rebase before review",
       marker: "<!-- needs-rebase -->",
     },
-    /** The label workflow. PRs opened before it reached the base branch are not swept for conflicts. */
-    workflowFile: ".github/workflows/pr-checks-label.yml",
+    /**
+     * PRs opened before this file reached the base branch are not swept for
+     * conflicts. Not the workflow file: a labeler.yml was there before this tool.
+     */
+    sinceFile: "scripts/pr-checks/src/ci/label.ts",
     /** Commit signing: label and sticky comment while any PR commit is unverified. */
     unverified: {
       label: "unverified",

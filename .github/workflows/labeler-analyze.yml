@@ -1,5 +1,5 @@
 # PR checks (scripts/pr-checks), part 1 of 2: analyze. Part 2 is
-# pr-checks-label.yml.
+# labeler.yml.
 #
 # The checker always runs from the base branch, never from the PR: a PR that
 # edits scripts/pr-checks does not change how it is itself checked (its changes
@@ -22,7 +22,7 @@ on:
   # store. Caches saved on main are visible to every PR; a PR's own are not.
   push:
     branches: [main]
-    paths: ["typescript/**", "scripts/pr-checks/**", ".github/workflows/pr-checks.yml"]
+    paths: ["typescript/**", "scripts/pr-checks/**", ".github/workflows/labeler-analyze.yml"]
 
 permissions:
   contents: read
