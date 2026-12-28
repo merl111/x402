@@ -82,7 +82,7 @@ function toolHash(): string {
     }
   };
   for (const d of ["src", "scripts", "gotools"]) add(path.join(toolRoot, d));
-  h.update(readFileSync(path.join(toolRoot, "pr-checks.config.ts")));
+  for (const f of ["pr-checks.config.ts", "pnpm-lock.yaml"]) h.update(readFileSync(path.join(toolRoot, f)));
   return h.digest("hex").slice(0, 16);
 }
 // Results made without a Go toolchain are re-done once Go is back.

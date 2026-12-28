@@ -4,7 +4,7 @@ import { diffSchema } from "../src/checks/wire/json-schema-diff.ts";
 import { diffHeaders } from "../src/checks/wire/headers.ts";
 import { diffApiReports } from "../src/checks/api/api-report-diff.ts";
 import { parseApidiff } from "../src/checks/api/go.ts";
-import { scanDiff } from "../src/checks/signing.ts";
+import { codePart, scanDiff } from "../src/checks/signing.ts";
 
 const js = (s: z.ZodType) => z.toJSONSchema(s, { io: "input", unrepresentable: "any" }) as any;
 const codes = (before: z.ZodType, after: z.ZodType) =>
@@ -146,7 +146,7 @@ describe("signing: diff scan", () => {
     const diff = `diff --git a/a.ts b/a.ts
 --- a/a.ts
 +++ b/a.ts
-@@ -1 +1 @@
+@@ -1 +1,2 @@
 -const sig = await signer.signTypedData(msg);
 +// signTypedData is called elsewhere
 +const ok = await verifyTypedData({ address, signature });
@@ -188,5 +188,52 @@ describe("source positions", () => {
     const h = scanDiff(diff, [/signTypedData/]).get("x.ts")!;
     expect(h.first).toEqual({ line: 8, side: "head" });
     expect(h.firstChange).toEqual({ line: 7, side: "head" });
+  });
+});
+
+describe("signing: nothing hides a changed line", () => {
+  const terms = (lines: string[], header = "b/x.ts") =>
+    [...scanDiff(["--- /dev/null", `+++ ${header}`, `@@ -0,0 +1,${lines.length} @@`, ...lines.map(l => `+${l}`)].join("\n"), [/verifyTypedData/])].map(([f, h]) => `${f}:${h.terms.size}`);
+  it("an added '++ x' line is not a file header", () => {
+    expect(terms(["++ i;", "verifyTypedData(x);"])).toEqual(["x.ts:1"]);
+  });
+  it("a removed '-- x' line is not one either, and the next file is still found", () => {
+    const diff = ["--- a/x.ts", "+++ b/x.ts", "@@ -1,2 +0,0 @@", "--- i;", "-verifyTypedData(x);", "diff --git a/y.ts b/y.ts", "--- a/y.ts", "+++ b/y.ts", "@@ -1 +1 @@", "-a", "+verifyTypedData(y);"].join("\n");
+    expect([...scanDiff(diff, [/verifyTypedData/])].map(([f, h]) => `${f}:${h.terms.size}`)).toEqual(["x.ts:1", "y.ts:1"]);
+  });
+  it("reads paths with spaces and quoted paths", () => {
+    expect(terms(["verifyTypedData(x);"], "b/a b.ts\t")).toEqual(["a b.ts:1"]);
+    expect(terms(["verifyTypedData(x);"], '"b/a\\"b.ts"')).toEqual(['a"b.ts:1']);
+  });
+  it("code next to a comment counts", () => {
+    for (const l of ["/* a */ verify(x)", "/* a */ /* b */ verify(x)", "*/ verify(x)", "text */ verify(x)", "// */ verify(x)", "* verify(x)", "// a\u2028verify(x)", "// ${verify(x)}"]) expect(codePart(l, "x.ts"), l).toContain("verify(x)");
+    expect(codePart("#verify(x) {", "x.ts")).toContain("verify");
+  });
+  it("comments do not", () => {
+    for (const l of ["// verify(x)", "/* verify(x) */", "/* verify(x)", " * Checks the signature.", " */"]) expect(codePart(l, "x.ts"), l).toBe("");
+    expect(codePart("  # verify(x)", "x.py")).toBe("");
+  });
+});
+
+describe("wire: tuples and recursion", () => {
+  // As pydantic and the TypeScript export write them: no `items`.
+  const tuple = (...types: string[]) => ({ type: "object", properties: { t: { type: "array", prefixItems: types.map(type => ({ type })) } } });
+  const diff = (a: any, b: any) => diffSchema(a, b).map(f => `${f.severity}:${f.code}:${f.location}`);
+  it("sees tuple changes without `items`", () => {
+    expect(diff(tuple("string", "string"), tuple("string"))).toEqual(["breaking:tuple-changed:$.t"]);
+    expect(diff(tuple("string"), tuple("number"))).toContain("breaking:type-narrowed:$.t[0]");
+    expect(diff(tuple("string"), tuple("string"))).toEqual([]);
+  });
+  it("sees an array turned into a tuple", () => {
+    const array = { type: "object", properties: { t: { type: "array", items: { type: "string" } } } };
+    expect(diff(array, tuple("string"))).toEqual(["breaking:tuple-changed:$.t"]);
+  });
+  const rec = (v: z.ZodType) => {
+    const node: z.ZodType = z.object({ v, get next() { return node.optional(); }, get all() { return z.array(z.union([node, z.string()])); } });
+    return node;
+  };
+  it("compares recursive schemas", () => {
+    expect(codes(rec(z.string()), rec(z.string()))).toEqual([]);
+    expect(codes(rec(z.string()), rec(z.number()))).toContain("breaking:type-narrowed:$.v");
   });
 });

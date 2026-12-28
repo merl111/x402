@@ -26,7 +26,7 @@ npx tsx src/batch.ts --with-ts       # all checks on every open code PR
 xdg-open out/open-prs/report.html
 ```
 
-`gh pr list` reads the open PRs. A PR is checked when it touches `typescript/packages` (not legacy), `go/`, `python/x402/`, `specs/` or `contracts/` (`pr-checks.config.ts → batch`). Results are cached per head commit and check set in `out/open-prs/prs/N/` (`report.json`, `report.md`, `meta.json`), so a second run only redoes PRs pushed to since. The cache key covers the check code and `pr-checks.config.ts`. A PR whose run failed, or one of whose checks ended with status `error` (a problem of the run, such as a failed checkout, not of the PR), is reported as an error and checked again on the next run; a timeout is not retried.
+`gh pr list` reads the open PRs. A PR is checked when it touches `typescript/packages` (not legacy), `go/`, `python/x402/`, `specs/` or `contracts/` (`pr-checks.config.ts → batch`). Results are cached per head commit and check set in `out/open-prs/prs/N/` (`report.json`, `report.md`, `meta.json`), so a second run only redoes PRs pushed to since. The cache key covers the check code, its lockfile and `pr-checks.config.ts`. A PR whose run failed, or one of whose checks ended with status `error` (a problem of the run, such as a failed checkout, not of the PR), is reported as an error and checked again on the next run; a timeout is not retried.
 
 PR heads are fetched 40 per `git fetch`. When a PR's head ref is gone (its branch or fork was deleted), that chunk is retried one ref at a time, and the PR is reported as not fetchable instead of failing its whole chunk.
 
@@ -78,7 +78,7 @@ For each changed package it needs the type declarations at the merge base and at
 2. `tsc --emitDeclarationOnly` per package, dependencies first and independent packages in parallel, into the folder the package's `types` point to. Two shims make the output match the `tsup` build: a re-exporting `.d.ts` for a `tsup` entry whose output name differs from its source, and ESM type stubs for each dependency.
 3. Base and head run at the same time.
 4. One API Extractor process per package and side handles every `exports` entry point, with one TypeScript program shared by all of them (`PR_CHECKS_AE_SHARED=0` turns sharing off).
-5. Base reports are cached in `.work/api-ts-cache/`, one file per package, keyed by the package's git tree, the trees of its workspace dependencies, the top of `typescript/` (lockfile, shared tsconfig), the build mode and the check's own code. The newest four entries per package are kept. `--warm-ts-cache` fills the cache for every published package at `--base`; CI runs it on each push to main.
+5. Base reports are cached in `.work/api-ts-cache/`, one file per package, keyed by the package's git tree, the trees of its workspace dependencies, the top of `typescript/` (lockfile, shared tsconfig), the build mode, the check's own code and the checker's lockfile (so an API Extractor upgrade starts fresh). The newest four entries per package are kept. `--warm-ts-cache` fills the cache for every published package at `--base`; CI runs it on each push to main.
 6. API Extractor runs at most as many processes as there are CPU cores and 1.5 GB slots of memory (`PR_CHECKS_TS_JOBS` overrides).
 
 When the fast emit could give different types (tsc cannot resolve a module, cannot name an inferred type, or misses an entry point), the check falls back to the real build and says so in its note. Type errors that `tsup` emits the same way are tolerated. Environment switches:
@@ -266,6 +266,6 @@ test/                            unit tests (npx vitest run)
 - A changed `pattern` or regex is always breaking: the tool cannot prove the new one accepts everything the old one did.
 - The TS compatibility check compares interfaces and types in both directions, so a type that only widens (`memo?: string` → `string | null`) still counts as breaking. Enums and namespaces keep the text verdict. A class gaining a required abstract member is not seen.
 - apidiff reports types that moved behind an alias as `changed from T to T`; those are downgraded to review.
-- The signing check is a heuristic for routing reviews, not a verdict. Tune `pr-checks.config.ts → signing` if it is too noisy.
+- The signing check is a heuristic for routing reviews, not a verdict. It matches names in changed lines, so code that hides them (a renamed import, a computed property) gets no label. Tune `pr-checks.config.ts → signing` if it is too noisy.
 - Triage reads titles and file paths, not meaning: use the tags to sort, not to decide. Whether a new scheme is "just a payment flow" and whether a spec change is breaking stay judgment calls; the tool gives hints (exact / upto mention counts, normative line counts).
 - `first-time-contributor` relies on the contributors API, which only knows commits on the default branch linked to a GitHub account.

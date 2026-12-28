@@ -12,7 +12,7 @@ import { finalize, type CheckResult, type Finding } from "../lib/report.ts";
 
 export const LABEL = "touches-signing";
 
-const CODE_EXT = /\.(ts|tsx|js|mjs|cjs|go|py|java|kt|rs|sol|move)$/;
+const CODE_EXT = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|go|py|java|kt|rs|sol|move)$/;
 
 export function signingCheck(
   repo: string,
@@ -69,39 +69,81 @@ export interface DiffHits {
   firstChange?: { line: number; side: "base" | "head" };
 }
 
+/** The path in a `--- a/x` or `+++ b/x` line. Git ends it with a tab if it has a space, and quotes it if it has special characters. */
+function headerPath(line: string): string {
+  let p = line.slice(4).replace(/\t$/, "");
+  if (p.startsWith('"') && p.endsWith('"')) {
+    const esc: Record<string, string> = { a: "\x07", b: "\b", t: "\t", n: "\n", v: "\v", f: "\f", r: "\r" };
+    p = p.slice(1, -1).replace(/\\([0-7]{3}|.)/g, (_, c: string) => (c.length === 3 ? String.fromCharCode(parseInt(c, 8)) : (esc[c] ?? c)));
+  }
+  return p === "/dev/null" ? p : p.replace(/^[ab]\//, "");
+}
+
+/**
+ * The part of a changed line that is not clearly a comment. A diff shows no
+ * surrounding lines, so when in doubt the text counts as code: a label too
+ * many is better than a change that hides behind a comment sign.
+ */
+export function codePart(line: string, file: string): string {
+  if (file.endsWith(".py")) return /^\s*#/.test(line) ? "" : line;
+  // A carriage return or U+2028 / U+2029 ends a line (and a `//` comment) in JavaScript.
+  return line
+    .split(/[\r\u2028\u2029]/)
+    .map(part => {
+      let s = part.trimStart();
+      // Leading `/* … */` blocks, and the end of a block that started on an earlier line.
+      for (;;) {
+        const end = /^(\/\*|\*|\/\/)/.test(s) ? s.indexOf("*/", s.startsWith("/*") ? 2 : 0) : -1;
+        if (end < 0) break;
+        s = s.slice(end + 2).trimStart();
+      }
+      if (s.startsWith("/*")) return "";
+      // `// …` is a comment, unless it is text in a template literal.
+      if (s.startsWith("//")) return s.includes("${") ? s : "";
+      // `* …` is the body of a doc comment, or a multiplication: only a call matters then.
+      if (s.startsWith("*")) return /[\w$\])]\(/.test(s) ? s : "";
+      return s;
+    })
+    .join("\n");
+}
+
 export function scanDiff(diff: string, patterns: RegExp[]): Map<string, DiffHits> {
   const out = new Map<string, DiffHits>();
   let file: string | undefined;
   let oldLine = 0;
   let newLine = 0;
+  // Lines left in the current hunk. Inside one, a line such as "+++ i;" is an
+  // added "++ i;", not a file header.
+  let oldLeft = 0;
+  let newLeft = 0;
   for (const line of diff.split("\n")) {
-    const h = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
-    if (h) {
-      oldLine = Number(h[1]);
-      newLine = Number(h[2]);
-      continue;
-    }
-    if (line.startsWith("+++ ")) {
-      const p = line.slice(4);
-      file = p === "/dev/null" ? file : p.replace(/^b\//, "");
-      continue;
-    }
-    if (line.startsWith("--- ")) {
-      const p = line.slice(4);
-      if (p !== "/dev/null") file = p.replace(/^a\//, ""); // deleted files keep the old path
+    if (oldLeft <= 0 && newLeft <= 0) {
+      const h = line.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
+      if (h) {
+        oldLine = Number(h[1]);
+        oldLeft = Number(h[2] ?? 1);
+        newLine = Number(h[3]);
+        newLeft = Number(h[4] ?? 1);
+      } else if (line.startsWith("+++ ") || line.startsWith("--- ")) {
+        const p = headerPath(line);
+        if (p !== "/dev/null") file = p; // deleted files keep the old path
+      }
       continue;
     }
     if (!file || !(line.startsWith("+") || line.startsWith("-"))) continue;
     const added = line.startsWith("+");
+    if (added) newLeft--;
+    else oldLeft--;
     const here = added ? { line: newLine++, side: "head" as const } : { line: oldLine++, side: "base" as const };
     const body = line.slice(1);
     const entry = out.get(file) ?? { terms: new Set<string>(), lines: 0 };
     entry.firstChange ??= here;
     out.set(file, entry);
-    if (/^\s*(\/\/|#|\*|\/\*)/.test(body)) continue; // comments
+    const code = codePart(body, file);
+    if (!code) continue;
     let hit = false;
     for (const re of patterns) {
-      const m = body.match(re);
+      const m = code.match(re);
       if (m) {
         const e = out.get(file) ?? { terms: new Set<string>(), lines: 0 };
         e.first ??= here;

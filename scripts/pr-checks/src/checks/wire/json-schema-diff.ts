@@ -70,7 +70,8 @@ class Ctx {
   /** Nearest annotated source position on each side, for the node being compared. */
   private srcA?: SourcePos;
   private srcB?: SourcePos;
-  private seen = new Set<string>();
+  /** Pairs of nodes being compared right now, to stop at a recursive $ref. */
+  private active = new Map<object, Set<object>>();
   constructor(
     private rootA: JS,
     private rootB: JS,
@@ -114,11 +115,6 @@ class Ctx {
     const a = norm(this.deref(aRaw, this.rootA));
     const b = norm(this.deref(bRaw, this.rootB));
 
-    // Guard recursive schemas.
-    const key = `${loc}|${JSON.stringify(aRaw)?.length}|${JSON.stringify(bRaw)?.length}`;
-    if (this.seen.has(key)) return;
-    this.seen.add(key);
-
     if (a === true && b === true) return;
     if (a === true && b !== true) {
       this.add("breaking", "type-narrowed", loc, "was unconstrained, now constrained");
@@ -132,6 +128,19 @@ class Ctx {
     const A = a as JS;
     const B = b as JS;
 
+    // A recursive schema comes back to a pair that is still being compared:
+    // what differs there is already reported one level up.
+    const partners = this.active.get(A) ?? new Set<object>();
+    if (partners.has(B)) return;
+    this.active.set(A, partners.add(B));
+    try {
+      this.compare(A, B, loc);
+    } finally {
+      partners.delete(B);
+    }
+  }
+
+  private compare(A: JS, B: JS, loc: string) {
     // Unions (anyOf/oneOf) are compared variant by variant.
     const ua = unionOf(A);
     const ub = unionOf(B);
@@ -259,10 +268,16 @@ class Ctx {
   }
 
   private arrays(a: JS, b: JS, loc: string) {
-    if (a.items === undefined && b.items === undefined) return;
-    if (Array.isArray(a.prefixItems) || Array.isArray(b.prefixItems)) {
-      const xa: JS[] = a.prefixItems ?? [];
-      const xb: JS[] = b.prefixItems ?? [];
+    // Tuples: `items` is only there when more elements may follow (zod always writes it, pydantic and the TS export do not).
+    const ta = Array.isArray(a.prefixItems);
+    const tb = Array.isArray(b.prefixItems);
+    if (ta !== tb && a.type === "array" && b.type === "array") {
+      this.add("breaking", "tuple-changed", loc, ta ? "tuple -> array" : "array -> tuple");
+      return;
+    }
+    if (ta && tb) {
+      const xa: JS[] = a.prefixItems;
+      const xb: JS[] = b.prefixItems;
       if (xa.length !== xb.length) this.add("breaking", "tuple-changed", loc, `tuple length ${xa.length} -> ${xb.length}`);
       for (let i = 0; i < Math.min(xa.length, xb.length); i++) this.node(xa[i], xb[i], `${loc}[${i}]`);
     }

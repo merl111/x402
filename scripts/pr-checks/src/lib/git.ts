@@ -62,7 +62,9 @@ export function changedFiles(repo: string, from: string, to: string): ChangedFil
 
 /** Unified diff with zero context, used for keyword scanning of added/removed lines. */
 export function unifiedDiff(repo: string, from: string, to: string, paths: string[] = [], opts: { ignoreWhitespace?: boolean } = {}): string {
-  return git(repo, "diff", "--unified=0", "--no-color", "-M", ...(opts.ignoreWhitespace ? ["--ignore-all-space"] : []), from, to, "--", ...paths);
+  // --text: a NUL byte in a source file must not turn its diff into "Binary files differ".
+  // The rest keeps paths as they are, whatever the user's git config says.
+  return git(repo, "-c", "core.quotePath=false", "diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv", "--text", "--src-prefix=a/", "--dst-prefix=b/", "-M", ...(opts.ignoreWhitespace ? ["--ignore-all-space"] : []), from, to, "--", ...paths);
 }
 
 /**

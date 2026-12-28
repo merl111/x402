@@ -548,7 +548,8 @@ async function apiReportsNow(ctx: ApiContext, pkgAbs: string, ents: Record<strin
  * Base-side reports, one file per package, keyed by what can change the
  * package's declarations: the git trees of the package and of every workspace
  * package it depends on, the files at the top of `typescript/` (lockfile,
- * shared tsconfig), the build mode and this check's own code. A merge to main
+ * shared tsconfig), the build mode, this check's own code and the checker's
+ * lockfile. A merge to main
  * that doesn't touch a package keeps its entry valid, so a PR on an older
  * base still hits it, and CI fills the cache on every push to main
  * (warmTsCache).
@@ -566,7 +567,8 @@ class BaseCache {
     const h = createHash("sha256").update(process.env.PR_CHECKS_TS_BUILD ?? "fast");
     // Top-level files only; packages/ is covered per package below.
     for (const l of top.stdout.split("\n")) if (/^\d+ blob /.test(l)) h.update(l);
-    for (const f of ["scripts/api-report.ts", "src/checks/api/ts.ts"]) h.update(readFileSync(path.join(ctx.toolRoot, f)));
+    // The lockfile stands for the versions of API Extractor and its TypeScript, which write the reports.
+    for (const f of ["scripts/api-report.ts", "src/checks/api/ts.ts", "pnpm-lock.yaml"]) h.update(readFileSync(path.join(ctx.toolRoot, f)));
     this.common = h.digest("hex");
     this.ws = gitWorkspace(ctx.repo, ctx.baseSha, root);
   }
