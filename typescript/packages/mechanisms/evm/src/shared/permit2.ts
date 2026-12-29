@@ -646,7 +646,7 @@ async function signPermit2Authorization(
 ): Promise<`0x${string}`> {
   const chainId = getEvmChainId(requirements.network);
 
-  return await signer.signTypedData({
+  const signature = await signer.signTypedData({
     domain: { name: "Permit2", chainId, verifyingContract: PERMIT2_ADDRESS },
     types: permit2WitnessTypes,
     primaryType: "PermitWitnessTransferFrom",
@@ -664,4 +664,5 @@ async function signPermit2Authorization(
       },
     },
   });
+  return signature;
 }
