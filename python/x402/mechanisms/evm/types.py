@@ -275,18 +275,6 @@ def is_upto_permit2_payload(payload: dict[str, Any]) -> bool:
     return "facilitator" in witness
 
 
-def is_eip3009_payload(payload: dict[str, Any]) -> bool:
-    """Check if a raw payload dict is an EIP-3009 payload.
-
-    Args:
-        payload: Raw payload dictionary.
-
-    Returns:
-        True if the payload contains authorization key.
-    """
-    return "authorization" in payload
-
-
 def _is_uint256_string(value: Any) -> bool:
     return (
         isinstance(value, str)
