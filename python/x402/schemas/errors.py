@@ -1,5 +1,7 @@
 """Error types for the x402 Python SDK."""
 
+# Trial comment.
+
 from typing import Any
 
 

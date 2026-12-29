@@ -139,3 +139,5 @@ Catalog indexing is a **facilitator implementation detail**, not something the x
 ### Still have questions?
 
 • Open a GitHub Discussion or Issue in the [x402 repo](https://github.com/x402-foundation/x402)
+
+Trial line.
