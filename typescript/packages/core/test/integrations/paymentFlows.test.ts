@@ -1,3 +1,4 @@
+// Trial comment.
 import { beforeEach, describe, expect, it } from "vitest";
 import { x402HTTPClient } from "../../src/client";
 import { x402Facilitator } from "../../src/facilitator";

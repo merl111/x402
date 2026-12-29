@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it, vi } from "vitest";
 import { x402Facilitator } from "@x402/core/facilitator";
 import type { PaymentRequirements } from "@x402/core/types";

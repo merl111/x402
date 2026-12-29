@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it } from "vitest";
 import { encodeAbiParameters, encodeEventTopics, encodeFunctionData, type Log } from "viem";
 import { batchSettlementABI } from "../../../src/batch-settlement/abi";

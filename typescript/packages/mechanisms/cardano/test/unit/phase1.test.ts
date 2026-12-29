@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it } from "vitest";
 
 import { checkMinimumFee, checkValueConservation } from "../../src/exact/facilitator/phase1";

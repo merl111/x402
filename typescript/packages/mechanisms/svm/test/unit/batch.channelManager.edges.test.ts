@@ -1,3 +1,4 @@
+// Trial comment.
 import { generateKeyPairSigner } from "@solana/kit";
 import type { SettleResponse } from "@x402/core/types";
 import { describe, expect, it } from "vitest";

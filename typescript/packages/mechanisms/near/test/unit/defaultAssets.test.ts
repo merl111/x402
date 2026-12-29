@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import { NEAR_MAINNET_CAIP2 } from "../../src/constants";
 import { DEFAULT_ASSETS, findDefaultAsset, getDefaultAsset } from "../../src/defaultAssets";

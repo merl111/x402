@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import { CASPER_MAINNET_CAIP2, CSPR_USDC_MAINNET_ASSET } from "../../src/constants";
 import { DEFAULT_ASSETS, findDefaultAsset, getDefaultAsset } from "../../src/defaultAssets";

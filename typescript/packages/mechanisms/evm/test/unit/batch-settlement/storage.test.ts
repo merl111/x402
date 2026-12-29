@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import fs, { constants } from "node:fs";
 import { mkdtemp, mkdir, readdir, readFile, rm, unlink, utimes, writeFile } from "node:fs/promises";

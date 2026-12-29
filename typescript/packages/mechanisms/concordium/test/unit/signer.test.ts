@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { InMemoryPendingSettlementStore } from "@x402/core/facilitator";
 import type { PendingSettlementStore } from "@x402/core/facilitator";

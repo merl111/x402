@@ -1,3 +1,4 @@
+// Trial comment.
 import { Keypair, Networks as StellarNetworks } from "@stellar/stellar-sdk";
 import { AssembledTransaction } from "@stellar/stellar-sdk/contract";
 import { describe, expect, it } from "vitest";

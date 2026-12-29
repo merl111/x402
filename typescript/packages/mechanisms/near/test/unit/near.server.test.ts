@@ -1,3 +1,4 @@
+// Trial comment.
 import type { Network, SupportedKind } from "@x402/core/types";
 import { describe, expect, it } from "vitest";
 import { getDefaultAsset, NEAR_MAINNET_CAIP2, NEAR_TESTNET_CAIP2 } from "../../src";

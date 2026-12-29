@@ -1,3 +1,4 @@
+// Trial comment.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { x402Facilitator } from "@x402/core/facilitator";
 import { x402ResourceServer, type FacilitatorClient } from "@x402/core/server";

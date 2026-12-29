@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { Hono } from "hono";
 import { x402HTTPResourceServer, x402ResourceServer } from "@x402/core/server";

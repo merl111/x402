@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import { x402HTTPClient, PaymentRequiredHook } from "../../../src/http/x402HTTPClient";
 import { x402Client } from "../../../src/client/x402Client";

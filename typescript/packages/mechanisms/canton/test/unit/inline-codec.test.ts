@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Inline gzip codec — the pre-validation attack surface (attacker-controlled
  * compressed bytes reach the facilitator before anything else runs). One happy

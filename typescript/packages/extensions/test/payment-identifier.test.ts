@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import type { PaymentPayload } from "@x402/core";
 import {

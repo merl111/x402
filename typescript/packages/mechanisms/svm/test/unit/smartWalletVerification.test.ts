@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import { findAssociatedTokenPda } from "@solana-program/token-2022";
 import {

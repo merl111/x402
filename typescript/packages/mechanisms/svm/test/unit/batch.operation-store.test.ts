@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it } from "vitest";
 
 import { MemoryBatchOperationStore } from "../../src/batch-settlement/server/operationStore";

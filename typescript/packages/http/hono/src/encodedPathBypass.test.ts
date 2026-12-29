@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import { Hono } from "hono";
 import { x402ResourceServer } from "@x402/core/server";

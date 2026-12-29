@@ -1,3 +1,4 @@
+// Trial comment.
 import { generateKeyPairSigner } from "@solana/kit";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 

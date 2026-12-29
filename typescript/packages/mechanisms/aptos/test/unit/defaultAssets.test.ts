@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import { ExactAptosScheme } from "../../src/exact/server/scheme";
 import { APTOS_MAINNET_CAIP2, USDC_MAINNET_FA } from "../../src/constants";

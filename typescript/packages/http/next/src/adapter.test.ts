@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import { NextRequest } from "next/server";
 import { NextAdapter } from "./adapter";

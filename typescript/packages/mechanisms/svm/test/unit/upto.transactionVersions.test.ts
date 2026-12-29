@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Transaction message versions for `upto` and the shared payment-channels
  * client transactions (open, top-up, request_close). Each is built as version

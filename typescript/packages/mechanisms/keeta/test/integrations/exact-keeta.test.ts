@@ -1,3 +1,4 @@
+// Trial comment.
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as KeetaNet from "@keetanetwork/keetanet-client";
 import { x402Client, x402HTTPClient } from "@x402/core/client";

@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi } from "vitest";
 import { zeroAddress } from "viem";
 import type { PaymentPayload, PaymentRequirements } from "@x402/core/types";

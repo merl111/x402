@@ -1,3 +1,4 @@
+// Trial comment.
 import type { PaymentRequirements } from "@x402/core/types";
 import { describe, it, expect, vi, beforeEach, type MockedFunction } from "vitest";
 import { privateKeyToAccount } from "viem/accounts";

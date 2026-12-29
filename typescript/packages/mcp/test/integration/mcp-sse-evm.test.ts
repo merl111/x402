@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Real SSE MCP Integration Tests
  *

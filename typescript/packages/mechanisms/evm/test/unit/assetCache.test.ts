@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, beforeEach } from "vitest";
 import type { PaymentPayload, PaymentRequirements } from "@x402/core/types";
 import type { FacilitatorEvmSigner } from "../../src/signer";

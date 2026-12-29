@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   x402HTTPResourceServer,

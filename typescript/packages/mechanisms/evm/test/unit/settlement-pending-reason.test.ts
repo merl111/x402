@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import { ErrSettlementPending as ExactErrSettlementPending } from "../../src/exact/facilitator/errors";
 import { ErrSettlementPending as AuthCaptureErrSettlementPending } from "../../src/auth-capture/errors";

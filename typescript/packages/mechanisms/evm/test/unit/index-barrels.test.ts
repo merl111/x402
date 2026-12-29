@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it } from "vitest";
 
 import * as authCaptureFacilitator from "../../src/auth-capture/facilitator/index";

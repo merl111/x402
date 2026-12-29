@@ -1,3 +1,4 @@
+// Trial comment.
 import { Address, COSE } from "@evolution-sdk/evolution";
 import LZString from "lz-string";
 import { describe, expect, it } from "vitest";

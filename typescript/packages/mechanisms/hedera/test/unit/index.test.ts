@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it } from "vitest";
 import { createClientHederaSigner, ExactHederaPayloadV2 } from "../../src";
 import { ExactHederaScheme as ExactHederaClient } from "../../src/exact/client/scheme";

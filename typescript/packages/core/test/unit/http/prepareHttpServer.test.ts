@@ -1,3 +1,4 @@
+// Trial comment.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { prepareHttpServer } from "../../../src/http/prepareHttpServer";
 import type { x402HTTPResourceServer } from "../../../src/http/x402HTTPResourceServer";

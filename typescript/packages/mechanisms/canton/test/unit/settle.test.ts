@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Facilitator SETTLE on a real MainNet prepared transaction, with a stubbed
  * signer: success only on commit, `settlement_pending` when the relay's outcome

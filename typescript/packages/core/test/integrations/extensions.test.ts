@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Integration tests for client extension hooks in the x402 payment flow.
  * Tests the extension enrichment mechanism using the Cash mock scheme.

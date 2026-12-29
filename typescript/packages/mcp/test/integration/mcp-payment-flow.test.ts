@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Integration tests for MCP payment flow
  *

@@ -1,3 +1,4 @@
+// Trial comment.
 import { Context } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateJwt } from "@coinbase/cdp-sdk/auth";

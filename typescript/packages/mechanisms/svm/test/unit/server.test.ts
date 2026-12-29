@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi } from "vitest";
 import { x402ResourceServer } from "@x402/core/server";
 import { ExactSvmScheme } from "../../src/exact/server/scheme";

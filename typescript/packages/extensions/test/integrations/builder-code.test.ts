@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Integration tests for Builder Code Extension in the x402 payment flow.
  */

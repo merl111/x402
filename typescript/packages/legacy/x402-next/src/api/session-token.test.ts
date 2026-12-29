@@ -1,3 +1,4 @@
+// Trial comment.
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateJwt } from "@coinbase/cdp-sdk/auth";

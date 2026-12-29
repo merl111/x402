@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import { ALGORAND_MAINNET_CAIP2, USDC_MAINNET_ASA_ID } from "../../src/constants";
 import { DEFAULT_ASSETS, findDefaultAsset, getDefaultAsset } from "../../src/defaultAssets";

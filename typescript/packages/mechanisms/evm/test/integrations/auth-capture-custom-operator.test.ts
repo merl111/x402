@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Auth-capture custom-operator integration tests against live Base Sepolia.
  *

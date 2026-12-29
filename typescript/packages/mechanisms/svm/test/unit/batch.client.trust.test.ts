@@ -1,3 +1,4 @@
+// Trial comment.
 import { generateKeyPairSigner } from "@solana/kit";
 import { fetchMint } from "@solana-program/token-2022";
 import type { PaymentRequirements } from "@x402/core/types";

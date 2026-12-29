@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, afterEach } from "vitest";
 import Fastify, { type FastifyInstance } from "fastify";
 import {

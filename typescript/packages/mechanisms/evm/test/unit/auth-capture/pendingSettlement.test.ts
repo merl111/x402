@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { hexToBigInt, zeroAddress } from "viem";
 import { AuthCaptureEvmScheme } from "../../../src/auth-capture/facilitator/scheme";

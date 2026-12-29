@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { BatchSettlementEvmScheme } from "../../../src/batch-settlement/server/scheme";
 import { BatchSettlementChannelManager } from "../../../src/batch-settlement/server/channelManager";

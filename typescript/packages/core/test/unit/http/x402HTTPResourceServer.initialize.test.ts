@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, beforeEach } from "vitest";
 import { x402ResourceServer } from "../../../src/server/x402ResourceServer";
 import {

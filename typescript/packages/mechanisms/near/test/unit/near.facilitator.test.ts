@@ -1,3 +1,4 @@
+// Trial comment.
 import { actionCreators } from "@near-js/transactions";
 import type { PaymentRequirements } from "@x402/core/types";
 import { describe, expect, it, vi } from "vitest";

@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { x402Client } from "@x402/core/client";
 import { Network, PaymentRequirements } from "@x402/core/types";

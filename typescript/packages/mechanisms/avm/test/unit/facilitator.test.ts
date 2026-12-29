@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi } from "vitest";
 import { decodeAddress } from "@algorandfoundation/algokit-utils/common";
 import {

@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it } from "vitest";
 import type { SolanaTransactionVersion } from "@solana/wallet-standard-features";
 import { getClientTransactionVersions } from "./transactionVersions";

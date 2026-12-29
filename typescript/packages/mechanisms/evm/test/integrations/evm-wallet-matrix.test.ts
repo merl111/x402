@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Wallet compatibility matrix integration tests — TypeScript SDK.
  *

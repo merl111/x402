@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Tests for Sign-In-With-X Extension
  */

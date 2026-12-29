@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_ASSETS } from "@x402/evm";
 import { evmPaywall, getDefaultTokenDecimals } from "./evm";

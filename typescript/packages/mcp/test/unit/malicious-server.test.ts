@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * x402MCPClient against a server that controls the 402 terms, using a real
  * x402Client so default spend controls are exercised (client.test.ts mocks it).

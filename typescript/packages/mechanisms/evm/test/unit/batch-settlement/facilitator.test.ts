@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { MockedFunction } from "vitest";
 import { privateKeyToAccount } from "viem/accounts";

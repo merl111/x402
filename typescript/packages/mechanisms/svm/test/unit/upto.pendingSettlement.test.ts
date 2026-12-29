@@ -1,3 +1,4 @@
+// Trial comment.
 import { generateKeyPairSigner } from "@solana/kit";
 import type { PaymentPayload, PaymentRequirements } from "@x402/core/types";
 import {

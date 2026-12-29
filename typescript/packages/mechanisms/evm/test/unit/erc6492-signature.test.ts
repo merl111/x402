@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it } from "vitest";
 import { decodeAbiParameters, serializeErc6492Signature } from "viem";
 import { PERMIT2_DEPOSIT_COLLECTOR_ADDRESS } from "../../src/batch-settlement/constants";

@@ -1,3 +1,4 @@
+// Trial comment.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { bytesToHex, hexToBytes } from "viem";

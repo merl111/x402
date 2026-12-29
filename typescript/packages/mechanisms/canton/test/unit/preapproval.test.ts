@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Merchant setup: ensureTransferPreapproval against stubbed Scan and
  * participant endpoints. It leaves a preapproval that is far from expiry alone,

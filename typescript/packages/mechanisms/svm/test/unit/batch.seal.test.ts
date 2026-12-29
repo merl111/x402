@@ -1,3 +1,4 @@
+// Trial comment.
 import { address, generateKeyPairSigner, type Signature } from "@solana/kit";
 import { findAssociatedTokenPda } from "@solana-program/token-2022";
 import type { PaymentRequirements, SettleResponse } from "@x402/core/types";

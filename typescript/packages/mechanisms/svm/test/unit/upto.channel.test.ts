@@ -1,3 +1,4 @@
+// Trial comment.
 import { address } from "@solana/kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

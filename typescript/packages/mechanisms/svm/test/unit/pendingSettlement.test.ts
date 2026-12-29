@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { ExactSvmScheme } from "../../src/exact/facilitator/scheme";
 import * as Errors from "../../src/exact/facilitator/errors";

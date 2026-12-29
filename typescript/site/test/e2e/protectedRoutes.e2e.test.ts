@@ -1,3 +1,4 @@
+// Trial comment.
 import { base58 } from "@scure/base";
 import { createKeyPairSignerFromBytes } from "@solana/kit";
 import { decodePaymentRequiredHeader } from "@x402/core/http";

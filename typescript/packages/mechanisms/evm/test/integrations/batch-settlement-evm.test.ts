@@ -1,3 +1,4 @@
+// Trial comment.
 import { randomBytes } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { x402Client, x402HTTPClient } from "@x402/core/client";

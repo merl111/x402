@@ -1,3 +1,4 @@
+// Trial comment.
 import { Address, Client, Data, PrivateKey, preprod } from "@evolution-sdk/evolution";
 import type { PaymentRequirements } from "@x402/core/types";
 import { beforeAll, describe, expect, it } from "vitest";

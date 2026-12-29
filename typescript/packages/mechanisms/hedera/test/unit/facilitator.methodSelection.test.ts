@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it, vi } from "vitest";
 import type { PaymentPayload, PaymentRequirements } from "@x402/core/types";
 import { AccountId, Client, TokenId, TransactionId, TransferTransaction } from "@hiero-ledger/sdk";

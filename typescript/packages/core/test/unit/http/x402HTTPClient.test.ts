@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi } from "vitest";
 import { x402Client } from "../../../src/client/x402Client";
 import {

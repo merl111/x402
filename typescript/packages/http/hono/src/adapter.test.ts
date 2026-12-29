@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi } from "vitest";
 import { Context, Hono } from "hono";
 import { HonoAdapter } from "./adapter";

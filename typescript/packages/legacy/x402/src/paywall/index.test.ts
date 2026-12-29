@@ -1,3 +1,4 @@
+// Trial comment.
 import { runInNewContext } from "node:vm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getPaywallHtml } from "./index";

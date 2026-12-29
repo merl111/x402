@@ -1,3 +1,4 @@
+// Trial comment.
 import { generateKeyPairSigner, getBase58Decoder } from "@solana/kit";
 import { x402ResourceServer } from "@x402/core/server";
 import type { PaymentPayload, PaymentRequirements } from "@x402/core/types";

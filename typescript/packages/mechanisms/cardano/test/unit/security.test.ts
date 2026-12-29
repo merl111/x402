@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it, vi } from "vitest";
 
 // Stub `decodeCardanoTransaction` so the test injects deterministic decoded

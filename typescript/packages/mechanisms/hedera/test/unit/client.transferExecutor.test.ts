@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it, vi } from "vitest";
 import { x402Client } from "@x402/core/client";
 import type { PaymentRequired, PaymentRequirements } from "@x402/core/types";

@@ -1,3 +1,4 @@
+// Trial comment.
 import { address, generateKeyPairSigner, type Signature } from "@solana/kit";
 import type { PaymentRequirements } from "@x402/core/types";
 import { beforeAll, describe, expect, it, vi } from "vitest";

@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, beforeAll, vi } from "vitest";
 import * as KeetaNet from "@keetanetwork/keetanet-client";
 import { KeetaUserClientCache, KTA_TESTNET_ADDRESS } from "../../src/utils";

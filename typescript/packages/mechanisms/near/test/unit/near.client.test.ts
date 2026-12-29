@@ -1,3 +1,4 @@
+// Trial comment.
 import type { PaymentRequirements } from "@x402/core/types";
 import { describe, expect, it, vi } from "vitest";
 import { ExactNearScheme } from "../../src/exact/client/scheme";

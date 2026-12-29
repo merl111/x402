@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it, vi } from "vitest";
 import type { PaymentRequirements } from "@x402/core/types";
 import { ContractExecuteTransaction, ContractFunctionParameters } from "@hiero-ledger/sdk";

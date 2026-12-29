@@ -1,3 +1,4 @@
+// Trial comment.
 import { generateKeyPairSigner } from "@solana/kit";
 import type { Address } from "@solana/kit";
 import { describe, expect, it, vi } from "vitest";

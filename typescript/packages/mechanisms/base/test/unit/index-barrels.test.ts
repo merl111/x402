@@ -1,3 +1,4 @@
+// Trial comment.
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";

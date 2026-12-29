@@ -1,3 +1,4 @@
+// Trial comment.
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { generateKeyPairSigner, type Address } from "@solana/kit";
 import { TOKEN_PROGRAM_ADDRESS } from "@solana-program/token";

@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi } from "vitest";
 
 vi.mock("@solana/kit", async importOriginal => {

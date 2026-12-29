@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * ROUND-5 ADVERSARY suite for verify-before-sign (post-34ec377 round-4 fix).
  *

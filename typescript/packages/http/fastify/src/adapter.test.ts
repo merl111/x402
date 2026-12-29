@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import { FastifyRequest } from "fastify";
 import { FastifyAdapter } from "./adapter";

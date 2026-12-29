@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Specification-driven tests for x402 Offer/Receipt Extension
  */

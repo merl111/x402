@@ -1,3 +1,4 @@
+// Trial comment.
 import { Address } from "@ton/core";
 import { describe, it, expect } from "vitest";
 import { USDT_MAINNET_MINTER, TVM_MAINNET } from "../../src/constants";

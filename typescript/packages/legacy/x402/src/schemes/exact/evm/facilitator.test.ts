@@ -1,3 +1,4 @@
+// Trial comment.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Address, Chain, parseSignature, Transport } from "viem";
 import { PaymentPayload, PaymentRequirements, ExactEvmPayload } from "../../../types/verify";

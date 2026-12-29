@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Tests for Bazaar Discovery Extension
  */

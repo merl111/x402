@@ -1,3 +1,4 @@
+// Trial comment.
 import { afterEach, describe, it, expect, vi } from "vitest";
 import type { PaymentPayload, PaymentRequirements } from "@x402/core/types";
 import { keyPairFromSeed } from "@ton/crypto";

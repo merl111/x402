@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi } from "vitest";
 import { concat, decodeAbiParameters, getAddress, slice } from "viem";
 import { privateKeyToAccount } from "viem/accounts";

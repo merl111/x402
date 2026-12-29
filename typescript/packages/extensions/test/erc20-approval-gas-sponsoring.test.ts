@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Tests for ERC-20 Approval Gas Sponsoring Extension
  */

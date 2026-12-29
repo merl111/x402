@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import { ExactKeetaScheme as ExactKeetaClient } from "../../src/exact/client/scheme";
 import { ExactKeetaScheme as ExactKeetaFacilitator } from "../../src/exact/facilitator/scheme";

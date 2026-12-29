@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import { x402Facilitator } from "../../../src/facilitator/x402Facilitator";
 import { SchemeNetworkFacilitator, FacilitatorContext } from "../../../src/types/mechanisms";

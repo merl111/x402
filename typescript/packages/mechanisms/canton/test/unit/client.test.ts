@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Client scheme: builds the inline payload from what the signer prepared, but
  * only after verify-before-sign pins it to the payment requirements.

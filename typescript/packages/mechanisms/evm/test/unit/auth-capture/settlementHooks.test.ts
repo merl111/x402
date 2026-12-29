@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi } from "vitest";
 import { zeroAddress } from "viem";
 import { AuthCaptureSettlementHooks } from "../../../src/auth-capture/server/settlementHooks";

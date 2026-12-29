@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, beforeEach } from "vitest";
 import type { Network } from "@x402/core/types";
 import {

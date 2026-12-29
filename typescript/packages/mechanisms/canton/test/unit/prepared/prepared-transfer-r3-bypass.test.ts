@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * ROUND-3 ADVERSARY suite for verify-before-sign (post 3bb20d4 round-2 fix).
  *

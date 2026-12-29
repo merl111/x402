@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it } from "vitest";
 import { HEDERA_TESTNET_CAIP2 } from "../../src/constants";
 import { executorListAdmits, isStringArray } from "../../src/internal";

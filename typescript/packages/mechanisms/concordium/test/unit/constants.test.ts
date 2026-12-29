@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import {
   CONCORDIUM_MAINNET_CAIP2,

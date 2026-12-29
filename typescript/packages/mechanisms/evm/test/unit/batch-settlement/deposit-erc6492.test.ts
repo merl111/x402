@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi } from "vitest";
 import { encodeAbiParameters, parseAbiParameters, concat } from "viem";
 import type { PaymentRequirements } from "@x402/core/types";

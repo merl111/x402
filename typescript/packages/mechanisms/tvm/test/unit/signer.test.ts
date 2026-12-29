@@ -1,3 +1,4 @@
+// Trial comment.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Address, beginCell, Cell, Dictionary, external, storeMessage } from "@ton/core";
 import { keyPairFromSeed } from "@ton/crypto";

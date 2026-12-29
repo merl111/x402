@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Batch-settlement redemptions over transaction v1: the advertised
  * claim/settle capacity, the capacity check, the v1 build with a sized

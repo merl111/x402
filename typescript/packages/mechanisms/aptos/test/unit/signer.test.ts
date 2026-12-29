@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Account, AccountAuthenticator, SimpleTransaction } from "@aptos-labs/ts-sdk";
 import { createClientSigner, toFacilitatorAptosSigner } from "../../src/signer";

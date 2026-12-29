@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it } from "vitest";
 import type { PaymentRequirements } from "@x402/core/types";
 import { SOLANA_TESTNET_CAIP2 } from "@x402/svm";

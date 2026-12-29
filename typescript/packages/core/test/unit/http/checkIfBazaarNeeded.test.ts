@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it } from "vitest";
 import { checkIfBazaarNeeded, type RouteConfig } from "../../../src/http/x402HTTPResourceServer";
 

@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import {
   STELLAR_ASSET_ADDRESS_REGEX,

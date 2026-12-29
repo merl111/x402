@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it, vi } from "vitest";
 import { RpcClient } from "casper-js-sdk";
 import {

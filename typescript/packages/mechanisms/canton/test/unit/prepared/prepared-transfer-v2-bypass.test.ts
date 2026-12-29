@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * ROUND-2 ADVERSARY suite for verify-before-sign (post 7c459de node-traversal
  * fix). THREAT MODEL: the relay is MALICIOUS; it returns the `preparedTransaction`

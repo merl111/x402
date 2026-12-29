@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Client signatures go through Kit's real `verifySignature`. Kit 8.5 refuses a
  * non-extractable public key there, which once made every client signature

@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it } from "vitest";
 import { avmPaywall, createPaywall, evmPaywall, PaywallBuilder, svmPaywall } from "./index";
 import type { PaywallNetworkHandler, PaymentRequired, PaymentRequirements } from "./index";

@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Integration: client → server → facilitator, using stubbed Canton signers so
  * the flow runs without a live participant. Proves the pieces compose:

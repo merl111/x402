@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import {
   AUTH_CAPTURE_DEPLOYMENT_V1_0,

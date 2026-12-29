@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it } from "vitest";
 import { isERC7702Delegation, getERC7702DelegateAddress } from "../../../src/shared/erc7702";
 

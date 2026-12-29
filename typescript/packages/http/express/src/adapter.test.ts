@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi } from "vitest";
 import { Request } from "express";
 import { ExpressAdapter } from "./adapter";

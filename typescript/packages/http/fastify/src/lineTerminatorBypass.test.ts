@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import Fastify, { FastifyInstance } from "fastify";
 import http from "node:http";

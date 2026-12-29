@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { fetchMint } from "@solana-program/token-2022";
 import { generateKeyPairSigner } from "@solana/kit";

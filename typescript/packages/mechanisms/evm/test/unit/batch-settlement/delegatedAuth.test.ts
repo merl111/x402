@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { privateKeyToAccount } from "viem/accounts";
 import { encodeAbiParameters, encodeEventTopics } from "viem";

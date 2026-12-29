@@ -1,3 +1,4 @@
+// Trial comment.
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { afterEach, beforeAll, describe, expect, it, vi, beforeEach } from "vitest";
 import { type Address, type TransactionSigner, generateKeyPairSigner, lamports } from "@solana/kit";

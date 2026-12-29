@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi } from "vitest";
 import type { MockedFunction } from "vitest";
 import { encodeAbiParameters, keccak256, padHex, toBytes, toHex } from "viem";

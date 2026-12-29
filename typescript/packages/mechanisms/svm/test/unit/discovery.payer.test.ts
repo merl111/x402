@@ -1,3 +1,4 @@
+// Trial comment.
 import { generateKeyPairSigner, getBase64Decoder, type Address } from "@solana/kit";
 import { describe, expect, it } from "vitest";
 

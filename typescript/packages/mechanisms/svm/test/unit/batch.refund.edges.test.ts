@@ -1,3 +1,4 @@
+// Trial comment.
 import { encodePaymentRequiredHeader, encodePaymentResponseHeader } from "@x402/core/http";
 import type { PaymentRequirements } from "@x402/core/types";
 import { afterEach, describe, expect, it, vi } from "vitest";

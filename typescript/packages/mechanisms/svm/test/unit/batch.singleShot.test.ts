@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Batch-settlement single-shot entry points: the codecs and wire guards, the
  * corrective-402 check, the tracked-channel builders, the facilitator's

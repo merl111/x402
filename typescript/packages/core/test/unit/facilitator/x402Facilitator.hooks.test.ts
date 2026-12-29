@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi } from "vitest";
 import { x402Facilitator } from "../../../src/facilitator/x402Facilitator";
 import {

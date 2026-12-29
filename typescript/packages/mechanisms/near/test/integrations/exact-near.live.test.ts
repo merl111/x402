@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Live NEAR settlement check. Skipped unless payer + relayer keys are provided,
  * so it is inert in CI and runs only when explicitly configured.

@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import * as KeetaNet from "@keetanetwork/keetanet-client";
 import { KeyPairKeyAlgorithm } from "@keetanetwork/keetanet-client/lib/account";

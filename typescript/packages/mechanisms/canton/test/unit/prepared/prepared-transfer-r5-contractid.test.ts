@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * ROUND-5 C2 ADVERSARY suite — Exercise.contract_id pinning (defense-in-depth).
  *

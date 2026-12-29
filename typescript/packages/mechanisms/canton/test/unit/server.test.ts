@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Server (merchant) scheme: price parsing, 402 enhancement, and the
  * asset/instrumentId consistency guard.

@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { beginCell, Cell } from "@ton/core";
 import type { PaymentRequirements } from "@x402/core/types";

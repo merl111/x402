@@ -1,3 +1,4 @@
+// Trial comment.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpcMocks = vi.hoisted(() => ({

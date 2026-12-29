@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it } from "vitest";
 import { KeyAlgorithm, PrivateKey } from "casper-js-sdk";
 import { ExactCasperScheme } from "../../src/exact/client/scheme";

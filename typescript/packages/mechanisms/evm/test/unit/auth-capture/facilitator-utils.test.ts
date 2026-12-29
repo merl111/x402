@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import { BaseError, ContractFunctionRevertedError } from "viem";
 import {

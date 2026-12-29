@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi, beforeAll } from "vitest";
 import { generateKeyPairSigner, type TransactionSigner } from "@solana/kit";
 import { createPaymentHeader } from "./createPaymentHeader";

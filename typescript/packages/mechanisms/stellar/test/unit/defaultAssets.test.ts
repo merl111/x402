@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import { STELLAR_PUBNET_CAIP2, USDC_PUBNET_ADDRESS } from "../../src/constants";
 import { DEFAULT_ASSETS, findDefaultAsset, getDefaultAsset } from "../../src/defaultAssets";

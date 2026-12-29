@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { DuplicateBlockError, SettlementQueue } from "../../src/exact/facilitator/queue";
 import type { FacilitatorKeetaSigner } from "../../src/signer";

@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Tests for Builder Code Extension (ERC-8021)
  */

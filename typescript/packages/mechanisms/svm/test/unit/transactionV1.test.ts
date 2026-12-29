@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Unit coverage for the shared version-1 helpers: config reading, budget
  * policy, the version-neutral instruction view, and client-side builders.

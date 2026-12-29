@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it } from "vitest";
 import { createPaywall, PaywallBuilder } from "./builder";
 import type { PaymentRequired } from "./types";

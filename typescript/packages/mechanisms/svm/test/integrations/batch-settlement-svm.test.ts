@@ -1,3 +1,4 @@
+// Trial comment.
 import { generateKeyPairSigner, type KeyPairSigner } from "@solana/kit";
 import { x402Client } from "@x402/core/client";
 import { x402Facilitator } from "@x402/core/facilitator";

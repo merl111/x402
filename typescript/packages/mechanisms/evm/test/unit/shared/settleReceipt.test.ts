@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import type { PendingSettlementStore } from "@x402/core/facilitator";
 import type { SettleResponse } from "@x402/core/types";

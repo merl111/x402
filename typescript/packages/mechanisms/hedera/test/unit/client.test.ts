@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it } from "vitest";
 import type { PaymentRequirements } from "@x402/core/types";
 import { ExactHederaScheme } from "../../src/exact/client/scheme";

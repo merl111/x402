@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, expect, it, vi } from "vitest";
 import { base, baseSepolia, avalancheFuji, abstract } from "viem/chains";
 import { skaleBaseSepolia } from "../custom-chains";

@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect } from "vitest";
 import { ExactAvmScheme as ExactAvmClientScheme } from "../../src/exact/client/scheme";
 import { ExactAvmScheme as ExactAvmServerScheme } from "../../src/exact/server/scheme";

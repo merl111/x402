@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { zeroAddress } from "viem";
 import { verifyLifecycle } from "../../../src/auth-capture/facilitator/lifecycle";

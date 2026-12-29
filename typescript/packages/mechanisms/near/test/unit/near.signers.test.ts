@@ -1,3 +1,4 @@
+// Trial comment.
 import { KeyPair, type KeyPairString } from "@near-js/crypto";
 import { baseEncode } from "@near-js/utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

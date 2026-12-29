@@ -1,3 +1,4 @@
+// Trial comment.
 import { AccountRole, generateKeyPairSigner } from "@solana/kit";
 import type { Address, TransactionSigner } from "@solana/kit";
 import type { Network } from "@x402/core/types";

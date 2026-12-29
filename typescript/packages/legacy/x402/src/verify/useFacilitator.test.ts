@@ -1,3 +1,4 @@
+// Trial comment.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { useFacilitator } from "./useFacilitator";
 import { PaymentPayload, PaymentRequirements, SettleError, VerifyError } from "../types/verify";

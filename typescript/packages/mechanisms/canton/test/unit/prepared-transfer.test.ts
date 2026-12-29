@@ -1,3 +1,4 @@
+// Trial comment.
 /**
  * Verify-before-sign on a real MainNet prepared-transfer fixture. This is the
  * client-side funds-safety gate: it must accept the honest capture and refuse to
