@@ -241,11 +241,6 @@ func DeepEqual(a, b interface{}) bool {
 	return string(aNormJSON) == string(bNormJSON)
 }
 
-// ParseNetwork parses a network string into Network type
-func ParseNetwork(s string) Network {
-	return Network(s)
-}
-
 // IsWildcardNetwork checks if network is a wildcard pattern
 func IsWildcardNetwork(network Network) bool {
 	return strings.HasSuffix(string(network), ":*")
