@@ -1,7 +1,7 @@
 import type { Config } from "../../../pr-checks.config.ts";
 import type { Worktrees } from "../../lib/git.ts";
 
-export const API_LABEL = "api-breaking";
+export const API_LABEL = "breaking-api";
 
 export interface ApiContext {
   repo: string;

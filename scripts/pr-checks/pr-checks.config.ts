@@ -237,8 +237,8 @@ export const config = {
      */
     checks: {
       // Split by who it hurts: other implementations (wire) or SDK users (API).
-      "wire-breaking": "breaking-wire",
-      "api-breaking": "breaking-api",
+      "breaking-wire": "breaking-wire",
+      "breaking-api": "breaking-api",
       // A wire change (even additive) in a PR that does not touch specs/.
       "spec-drift": "spec-drift",
       "touches-signing": "touches-signing",

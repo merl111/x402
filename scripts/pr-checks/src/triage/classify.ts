@@ -6,7 +6,7 @@
 import type { Finding } from "../lib/report.ts";
 import { triageConfig as tc } from "../../triage.config.ts";
 import { chainOf, isShared, type DepChange } from "./deps.ts";
-import { extensionFamily, splitBinding, extensionOf, hasBinding, implBinding, normExt, normName, normScheme, ownersOf, parseSchemeSpec, tableRows, type RepoFacts } from "./facts.ts";
+import { extensionFamily, splitBinding, extensionOf, hasBinding, implBinding, normExt, normScheme, ownersOf, parseSchemeSpec, type RepoFacts } from "./facts.ts";
 
 export interface FileChange {
   path: string;
@@ -39,7 +39,7 @@ export interface IssueInput {
 export interface Triage {
   tags: string[];
   findings: Finding[];
-  /** Who should look at it, per the core-weekly defaults. */
+  /** Who should look at it, per the review defaults in triage.config.ts. */
   route: string[];
   /** Overlap keys: two items sharing a key are about the same thing. */
   keys: string[];
@@ -51,16 +51,14 @@ export interface Triage {
 
 /** Tag descriptions, shown in the report. */
 export const TAGS: Record<string, string> = {
-  "new-scheme": "brand-new payment scheme: get Erik's opinion",
+  "new-scheme": "brand-new payment scheme: needs a scheme design review",
   "scheme-binding": "spec binding of an existing scheme to a network: core may merge after an AI hardening pass",
   "scheme-variant": "new payment method / flow inside an existing binding (e.g. exact on evm, shielded): core's call, like folding a scheme into exact",
   "spec-update": "changes an existing spec: core's call, breaking → TSC or the area's code owners",
   "core-spec": "changes the core protocol spec or a transport spec",
   extension: "touches an extension (spec or SDK)",
   "new-extension": "adds an extension that does not exist yet: justify maintenance, check overlaps",
-  "listing-facilitator": "adds or edits a row in the facilitator list",
-  "listing-extension": "adds or edits a row in the third-party extensions list",
-  "listing-sdk": "adds or edits a row in the third-party SDKs list",
+  listing: "changes a third-party listing page: new listings go through the community-tools form, not a PR",
   "new-sdk": "a new language SDK: needs a code owner, reply thanks + escalate to the TSC",
   codeowners: "changes CODEOWNERS",
   "new-dependency": "adds a runtime dependency to an SDK package",
@@ -118,21 +116,7 @@ export function refsIn(text: string, self: number): number[] {
   return [...out];
 }
 
-const anyRe = (ws: string[]) => new RegExp(ws.join("|"), "i");
 const daysSince = (iso: string, now: Date) => (now.getTime() - new Date(iso).getTime()) / 864e5;
-
-/** Facilitator form basics from free text: free? API key? account? */
-export function facilitatorBasics(text: string): { free?: boolean; apiKey?: boolean; account?: boolean } {
-  const b = tc.facilitatorBasics;
-  const r: { free?: boolean; apiKey?: boolean; account?: boolean } = {};
-  if (anyRe(b.free).test(text)) r.free = true;
-  else if (anyRe(b.paid).test(text)) r.free = false;
-  if (anyRe(b.noKey).test(text)) r.apiKey = false;
-  else if (anyRe(b.key).test(text)) r.apiKey = true;
-  if (/no account|no sign[- ]?up|without an? account/i.test(text)) r.account = false;
-  else if (anyRe(b.account).test(text)) r.account = true;
-  return r;
-}
 
 export function classifyPr(pr: PrInput, facts: RepoFacts, contributors: Set<string>, now = new Date()): Triage {
   const tags = new Set<string>();
@@ -220,35 +204,7 @@ export function classifyPr(pr: PrInput, facts: RepoFacts, contributors: Set<stri
     }
 
     // ---- listings
-    for (const [kind, file] of Object.entries(tc.listings)) {
-      if (f.path !== file) continue;
-      tags.add(`listing-${kind}`);
-      const before = new Set(tableRows(f.removed.join("\n")).map(r => normName(r.name)));
-      for (const r of tableRows(f.added.join("\n"))) {
-        const n = normName(r.name);
-        if (before.has(n)) {
-          add({ severity: "info", code: "listing-edited", location: r.name, file: f.path, message: `edits the ${kind} row for ${r.name}` });
-          continue;
-        }
-        keys.add(`listing:${kind}:${n}`);
-        const dup = facts.listed.get(kind)?.has(n);
-        const basics = kind === "facilitator" ? facilitatorBasics(r.row + "\n" + pr.body) : undefined;
-        const b = basics
-          ? `; free: ${basics.free === undefined ? "?" : basics.free ? "yes" : "no"}, API key: ${basics.apiKey === undefined ? "?" : basics.apiKey ? "needed" : "not needed"}, account: ${basics.account === undefined ? "?" : basics.account ? "needed" : "not needed"}`
-          : "";
-        add({
-          severity: dup ? "review" : "info",
-          code: dup ? "listing-duplicate" : "listing-added",
-          location: r.name,
-          file: f.path,
-          message: `${dup ? "is already listed on main" : "new row"}${r.url ? ` → ${r.url}` : ""}${b}`,
-        });
-      }
-      for (const r of tableRows(f.removed.join("\n"))) {
-        if (!tableRows(f.added.join("\n")).some(a => normName(a.name) === normName(r.name)))
-          add({ severity: "review", code: "listing-removed", location: r.name, file: f.path, side: "base", message: `removes ${r.name} from the ${kind} list` });
-      }
-    }
+    if (tc.listings.includes(f.path)) tags.add("listing");
 
     // ---- CODEOWNERS
     if (f.path === ".github/CODEOWNERS") {
@@ -339,16 +295,16 @@ export function classifyPr(pr: PrInput, facts: RepoFacts, contributors: Set<stri
   const bot = /^app\/|\[bot\]$|-bot$/i.test(pr.author);
   if (!bot && !contributors.has(pr.author.toLowerCase())) tags.add("first-time-contributor");
   const docsLike = (p: string) => (p.startsWith("docs/") || /(^|\/)README\.md$|\.mdx?$/.test(p)) && !p.startsWith("specs/");
-  if (pr.files.length && pr.files.every(f => docsLike(f.path)) && ![...tags].some(t => t.startsWith("listing-"))) tags.add("docs-only");
+  if (pr.files.length && pr.files.every(f => docsLike(f.path)) && !tags.has("listing")) tags.add("docs-only");
   if (daysSince(pr.updatedAt, now) > tc.staleDays) tags.add("stale");
 
-  if (tags.has("new-scheme")) route.add("Erik: brand-new scheme");
-  if (tags.has("scheme-variant") && !tags.has("new-scheme")) route.add("core: new payment flow of an existing scheme, our call; breaking → TSC / area code owners");
-  if (tags.has("scheme-binding") && !tags.has("new-scheme")) route.add("core: binding for a new chain, merge after an AI hardening pass (unsure → Carson, Phil, Erik)");
+  if (tags.has("new-scheme")) route.add("core: brand-new scheme, needs a scheme design review");
+  if (tags.has("scheme-variant") && !tags.has("new-scheme")) route.add("core: new payment flow of an existing scheme; breaking → TSC / area code owners");
+  if (tags.has("scheme-binding") && !tags.has("new-scheme")) route.add("core: binding for a new chain, merge after an AI hardening pass (unsure → ask the other core maintainers)");
   if (tags.has("spec-update")) route.add(`core's call on the spec change; breaking → TSC${tags.has("core-spec") ? " (core spec)" : ""}`);
   if (tags.has("new-extension")) route.add("core: new extension, review like a spec; check maintenance cost and overlaps");
   if (tags.has("new-sdk")) route.add("TSC: new SDK needs a code owner; reply thanks + escalated to the TSC");
-  if (tags.has("listing-facilitator")) route.add("check /supported and the signers' onchain activity");
+  if (tags.has("listing")) route.add("core: close it if it adds a listing, and point to the form in the community-tools repository");
 
   // Same rule-hit for one new team on several lines: keep the first.
   const seenTeam = new Set<string>();
@@ -405,8 +361,8 @@ export function classifyIssue(issue: IssueInput, facts: RepoFacts, vocab: { sche
   if (daysSince(issue.updatedAt, now) > tc.staleDays) tags.add("stale");
 
   const route: string[] = [];
-  if (findings.some(f => f.code === "new-scheme-idea")) route.push("Erik: brand-new scheme idea");
-  if (tags.has("flow-proposal")) route.push("core: payment flow of an existing scheme, our call; breaking → TSC / area code owners");
+  if (findings.some(f => f.code === "new-scheme-idea")) route.push("core: brand-new scheme idea, needs a scheme design review");
+  if (tags.has("flow-proposal")) route.push("core: payment flow of an existing scheme; breaking → TSC / area code owners");
   if (tags.has("extension-proposal")) route.push("core: extension idea, check overlaps and maintenance cost");
   if (tags.has("sdk-request")) route.push("TSC: new SDKs need a code owner");
   return { tags: [...tags].sort(), findings, route, keys: [...keys].sort(), refs: refsIn(issue.body ?? "", issue.number) };

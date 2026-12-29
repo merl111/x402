@@ -3,7 +3,7 @@ import { errored, finalize, toMarkdown, undecidedLabels, type CheckResult, type 
 
 const failed: Finding = { severity: "review", code: "apidiff-failed", location: "go@head", message: "syntax error" };
 const removed: Finding = { severity: "breaking", code: "incompatible", location: "x", message: "removed" };
-const api = (findings: Finding[]) => finalize("api-go", "API: Go (apidiff)", findings, "api-breaking");
+const api = (findings: Finding[]) => finalize("api-go", "API: Go (apidiff)", findings, "breaking-api");
 const md = (results: CheckResult[]) => toMarkdown({ base: "a", head: "b", baseSha: "1".repeat(40), headSha: "2".repeat(40), changedFiles: 1, labels: [], results });
 
 describe("checks that could not run", () => {
@@ -18,9 +18,9 @@ describe("checks that could not run", () => {
     expect(md([api([])])).not.toMatch(/Could not run completely/);
   });
   it("leave their label undecided unless it is set", () => {
-    expect(undecidedLabels([api([failed])])).toEqual(["api-breaking"]);
+    expect(undecidedLabels([api([failed])])).toEqual(["breaking-api"]);
     expect(undecidedLabels([api([failed, removed])])).toEqual([]);
-    expect(undecidedLabels([errored("wire", "Wire", "boom")])).toEqual(["spec-drift", "wire-breaking"]);
+    expect(undecidedLabels([errored("wire", "Wire", "boom")])).toEqual(["breaking-wire", "spec-drift"]);
     expect(undecidedLabels([api([])])).toEqual([]);
   });
 });

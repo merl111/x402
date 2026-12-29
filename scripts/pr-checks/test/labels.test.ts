@@ -25,12 +25,12 @@ describe("area labels (actions/labeler rules)", () => {
 
 describe("check labels", () => {
   it("maps known names and drops anything else from the artifact", () => {
-    expect(checkLabels(["api-breaking", "touches-signing", "evil", ""], config.labels)).toEqual(["breaking-api", "touches-signing"]);
-    expect(checkLabels(["wire-breaking", "api-breaking"], config.labels)).toEqual(["breaking-api", "breaking-wire"]);
+    expect(checkLabels(["breaking-api", "touches-signing", "evil", ""], config.labels)).toEqual(["breaking-api", "touches-signing"]);
+    expect(checkLabels(["breaking-wire", "breaking-api"], config.labels)).toEqual(["breaking-api", "breaking-wire"]);
   });
   it("merges two names when they map to the same label", () => {
-    const cfg = { ...config.labels, checks: { "wire-breaking": "breaking", "api-breaking": "breaking" } };
-    expect(checkLabels(["wire-breaking", "api-breaking"], cfg)).toEqual(["breaking"]);
+    const cfg = { ...config.labels, checks: { "breaking-wire": "breaking", "breaking-api": "breaking" } };
+    expect(checkLabels(["breaking-wire", "breaking-api"], cfg)).toEqual(["breaking"]);
     expect(managedCheckLabels(cfg)).toEqual(["breaking"]);
   });
 });
@@ -87,20 +87,6 @@ describe("spec drift", () => {
   });
 });
 
-import { isPrivate, notPublic } from "../src/triage/facilitator-probe.ts";
-
-describe("facilitator probe URL filter", () => {
-  it("refuses local and private targets", async () => {
-    for (const u of ["http://example.com/supported", "https://127.0.0.1/supported", "https://localhost/x", "https://printer.local/x", "https://a.b:8080/x", "https://u:p@example.com/x"]) {
-      expect(await notPublic(u)).toBeDefined();
-    }
-    expect(isPrivate("10.1.2.3")).toBe(true);
-    expect(isPrivate("192.168.0.5")).toBe(true);
-    expect(isPrivate("::ffff:127.0.0.1")).toBe(true);
-    expect(isPrivate("8.8.8.8")).toBe(false);
-  });
-});
-
 import { labelReasons } from "../src/lib/labels.ts";
 
 describe("labelReasons", () => {
@@ -108,7 +94,7 @@ describe("labelReasons", () => {
     const rules = { typescript: ["typescript/**"], evm: ["typescript/packages/mechanisms/evm/**"] };
     const report = {
       results: [
-        { id: "api-ts", labels: ["api-breaking"], findings: [
+        { id: "api-ts", labels: ["breaking-api"], findings: [
           { severity: "breaking", code: "export-removed", location: "@x402/evm#X", message: "type X removed", file: "typescript/packages/mechanisms/evm/src/a.ts", line: 3, side: "base" as const },
           { severity: "info", code: "export-added", location: "@x402/evm#Y", message: "type Y added" },
         ] },
@@ -145,7 +131,7 @@ describe("check stage", () => {
     expect(plan(["touches-signing", "breaking-api"], [], [], undefined)).toEqual({ add: [], remove: ["breaking-api"] });
   });
   it("keeps a label whose check could not run completely", () => {
-    expect(plan(["breaking-api", "breaking-wire"], [], ["api-breaking"], [])).toEqual({ add: [], remove: ["breaking-wire"] });
+    expect(plan(["breaking-api", "breaking-wire"], [], ["breaking-api"], [])).toEqual({ add: [], remove: ["breaking-wire"] });
   });
 });
 

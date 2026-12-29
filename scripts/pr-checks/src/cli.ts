@@ -11,8 +11,8 @@
  * whose check could not run completely) to --out and prints the Markdown to stdout.
  *
  * Checks:
- *   wire     Zod schemas -> JSON Schema diff + payment header names   label: wire-breaking
- *   api      TS (API Extractor), Go (apidiff), Python (griffe)         label: api-breaking
+ *   wire     Zod schemas -> JSON Schema diff + payment header names   label: breaking-wire
+ *   api      TS (API Extractor), Go (apidiff), Python (griffe)         label: breaking-api
  *   signing  changed files in signing / verification code             label: touches-signing
  *   inventory new payment scheme / new chain mechanism                 labels: new-scheme, new-mechanism
  */

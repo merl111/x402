@@ -133,8 +133,8 @@ select{padding:8px;border:1px solid var(--line);border-radius:8px;background:var
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .count{color:var(--muted);margin:6px 0 10px}
 .label{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
-.label.wire-breaking{color:var(--wire);background:var(--wire-bg)}
-.label.api-breaking{color:var(--api);background:var(--api-bg)}
+.label.breaking-wire{color:var(--wire);background:var(--wire-bg)}
+.label.breaking-api{color:var(--api);background:var(--api-bg)}
 .label.touches-signing{color:var(--sign);background:var(--sign-bg)}
 .label.new-scheme{color:var(--new);background:var(--new-bg)}
 .label.new-mechanism{color:var(--mech);background:var(--mech-bg)}
@@ -189,9 +189,9 @@ footer{color:var(--muted);font-size:12.5px;padding-top:12px;padding-bottom:40px}
 
 const JS = `
 const D = JSON.parse(document.getElementById('data').textContent);
-const CHECK_LABELS = ['wire-breaking','api-breaking','breaking-wire','breaking-api','spec-drift','touches-signing','new-scheme','new-mechanism'];
+const CHECK_LABELS = ['breaking-wire','breaking-api','spec-drift','touches-signing','new-scheme','new-mechanism'];
 const INFO = Object.assign({
-  'wire-breaking': 'a wire message changed incompatibly', 'api-breaking': 'a public SDK API changed incompatibly',
+  'breaking-wire': 'a wire message changed incompatibly', 'breaking-api': 'a public SDK API changed incompatibly',
   'breaking': 'a wire message or public SDK API changed incompatibly', 'spec-drift': 'wire change without a change under specs/',
   'touches-signing': 'changes signing / verification code', 'new-scheme': 'brand-new payment scheme', 'new-mechanism': 'a scheme comes to a new chain',
 }, D.tagInfo || {});
@@ -239,7 +239,7 @@ if (triage) {
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; filter = null; render(); });
 }
 
-const tileClass = l => ({'wire-breaking':'wire','api-breaking':'api','touches-signing':'sign','new-scheme':'new','new-mechanism':'mech'}[l] || 'tag');
+const tileClass = l => ({'breaking-wire':'wire','breaking-api':'api','touches-signing':'sign','new-scheme':'new','new-mechanism':'mech'}[l] || 'tag');
 function drawTiles() {
   const list = pool();
   const all = [...new Set(list.flatMap(p => p.labels))];
@@ -323,7 +323,7 @@ function itemHtml(p) {
     '<div class="badges">' + badges.join('') + '</div></summary><div class="body">' + body + '</div></details>';
 }
 
-const W = {'shared-chain-dep':220,'breaking-wire':1200,'breaking-api':800,'spec-drift':400,'wire-breaking':1000,'api-breaking':500,'new-scheme':300,'codeowners':280,'new-sdk':260,'touches-signing':200,'new-extension':180,'spec-update':150,'scheme-binding':130,'new-mechanism':120,'overlap':60,'listing-facilitator':40};
+const W = {'shared-chain-dep':220,'breaking-wire':1200,'breaking-api':800,'spec-drift':400,'new-scheme':300,'codeowners':280,'new-sdk':260,'touches-signing':200,'new-extension':180,'spec-update':150,'scheme-binding':130,'new-mechanism':120,'overlap':60,'listing':40};
 function score(p) { return p.labels.reduce((s, l) => s + (W[l] || 5), 0) + (p.hasError ? 100 : 0) + p.n.breaking * 3 + p.n.review; }
 
 function renderGroups() {

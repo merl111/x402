@@ -2,7 +2,7 @@
 /**
  * Triage tags for every open PR and issue, plus overlap groups, in one page.
  *
- *   tsx src/triage.ts [--probe] [--offline] [--pr 123,456] [--no-issues]
+ *   tsx src/triage.ts [--offline] [--pr 123,456] [--no-issues]
  *
  * Reads open PRs and issues with `gh` (read-only), fetches PR heads into this
  * tool's clone (refs/x402-pr-checks/pr/N), classifies each item (src/triage/
@@ -11,7 +11,6 @@
  * src/batch.ts when they are for the same head commit. Writes out/triage/
  * triage.json, triage.md, labels.tsv and report.html.
  *
- *   --probe     GET <facilitator>/supported for facilitator listing PRs (cached a day)
  *   --offline   reuse the PR / issue lists from the last run, fetch nothing
  */
 import { defaultRepo } from "./lib/default-repo.ts";
@@ -27,7 +26,6 @@ import type { Report } from "./lib/report.ts";
 import { loadFacts } from "./triage/facts.ts";
 import { classifyIssue, classifyPr, TAGS, type FileChange, type Triage } from "./triage/classify.ts";
 import { overlapGroups, prsReferencing, type ItemRef } from "./triage/overlap.ts";
-import { Prober } from "./triage/facilitator-probe.ts";
 import { addedDeps, isManifest, type DepChange } from "./triage/deps.ts";
 import { renderHtml, type IssueEntry, type PrEntry } from "./html.ts";
 
@@ -37,7 +35,6 @@ const { values } = parseArgs({
     repo: { type: "string", default: defaultRepo(toolRoot) },
     out: { type: "string", default: path.join(toolRoot, "out", "triage") },
     batch: { type: "string", default: path.join(toolRoot, "out", "open-prs") },
-    probe: { type: "boolean", default: false },
     offline: { type: "boolean", default: false },
     "no-issues": { type: "boolean", default: false },
     pr: { type: "string" },
@@ -136,7 +133,7 @@ if (!values.offline) {
 const facts = loadFacts(repo, "origin/main");
 
 /** Files whose added / removed lines the rules read. */
-const wantLines = (p: string) => p.startsWith("specs/") || p === ".github/CODEOWNERS" || Object.values(tc.listings).includes(p);
+const wantLines = (p: string) => p.startsWith("specs/") || p === ".github/CODEOWNERS";
 
 function parseDiff(diff: string): Map<string, { added: string[]; removed: string[] }> {
   const m = new Map<string, { added: string[]; removed: string[] }>();
@@ -187,37 +184,14 @@ function fileChanges(p: GhPr): { files: FileChange[]; exact: boolean; deps: DepC
 }
 
 // ---------------------------------------------------------------- classify
-const prober = values.probe ? new Prober(path.join(outDir, "probe-cache.json")) : undefined;
 const now = new Date();
 const prTriage = new Map<number, Triage>();
 for (const p of prs) {
   const { files, exact, deps } = fileChanges(p);
   const t = classifyPr({ number: p.number, title: p.title, body: p.body ?? "", author: p.author?.login ?? "?", updatedAt: p.updatedAt, files, deps }, facts, contributors, now);
   if (!exact) t.findings.push({ severity: "info", code: "head-not-fetched", location: `#${p.number}`, message: "PR head not fetched: classified from gh's file list (no line-level rules)" });
-  if (prober && t.tags.includes("listing-facilitator")) {
-    const listing = files.find(f => f.path === tc.listings.facilitator);
-    const res = await prober.probe((listing?.added.join("\n") ?? "") + "\n" + (p.body ?? ""));
-    if (res.hit) {
-      const h = res.hit;
-      t.findings.push({
-        severity: "info",
-        code: "supported-ok",
-        location: h.url,
-        message: `/supported answers: ${h.kinds} kinds, schemes ${h.schemes!.join(", ") || "?"}, x402 v${h.versions!.join("/v") || "?"}, ${h.networks!.length} networks (${h.networks!.slice(0, 6).join(", ")}${h.networks!.length > 6 ? ", …" : ""}), ${h.signers!.length} signers${h.signers!.length ? ` (${h.signers!.slice(0, 3).join(", ")}${h.signers!.length > 3 ? ", …" : ""})` : ""}`,
-      });
-      if (!h.signers!.length) t.findings.push({ severity: "review", code: "no-signers", location: h.url, message: "/supported lists no signers, so onchain activity cannot be checked" });
-    } else {
-      t.findings.push({
-        severity: "review",
-        code: "supported-unreachable",
-        location: res.tried[0]?.url ?? "(no URL found)",
-        message: res.tried.length ? `no working /supported among ${res.tried.length} tried URLs (${res.tried.map(r => `${r.url}: ${r.error ?? r.status}`).slice(0, 3).join("; ")}); may need an API key or block by IP` : "no facilitator URL found in the row or PR body",
-      });
-    }
-  }
   prTriage.set(p.number, t);
 }
-prober?.save();
 
 // vocabulary for issues: every scheme and network known on main or added by an open PR
 const vocab = { schemes: new Set(facts.schemes), networks: new Set([...facts.networks, ...tc.networkWords]) };

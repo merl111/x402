@@ -4,11 +4,11 @@
  * of the heavier wire / API / signing checks.
  *
  * The routing text follows the maintainers' review defaults:
- *   brand-new scheme -> Erik; binding of an existing scheme to a new chain ->
+ *   brand-new scheme -> scheme design review; binding of an existing scheme to a new chain ->
  *   core may merge after AI hardening; update to an existing spec -> core's
  *   call, breaking -> TSC or the area's code owners; new SDK / language -> TSC,
  *   needs a code owner; network code owners never a first-time contributor;
- *   facilitators: does /supported work and are the signers active.
+ *   third-party listings -> the form in the community-tools repository.
  */
 export const triageConfig = {
   /** Directories that hold an SDK. A PR adding files under any other top-level dir named in knownLanguages is a new SDK. */
@@ -28,12 +28,8 @@ export const triageConfig = {
     "^docs/extensions/([^/]+?)\\.mdx?$",
   ],
 
-  /** Docs tables people send listing PRs for. */
-  listings: {
-    facilitator: "docs/dev-tools/facilitators.md",
-    extension: "docs/dev-tools/third-party-extensions.md",
-    sdk: "docs/dev-tools/third-party-sdks.md",
-  } as Record<string, string>,
+  /** Pages with third-party listings. Upstream closes PRs that add one. */
+  listings: ["docs/dev-tools/facilitators.md", "docs/dev-tools/third-party-extensions.md", "docs/dev-tools/third-party-sdks.md"],
 
   /** SDK manifests whose added runtime dependencies are reported. */
   manifests: ["^typescript/packages/(?!legacy/).+/package\\.json$", "^go/go\\.mod$", "^python/x402/pyproject\\.toml$"],
@@ -64,15 +60,6 @@ export const triageConfig = {
 
   /** Lines of a spec diff that state a requirement. */
   normativePattern: "\\b(MUST|MUST NOT|SHALL|SHALL NOT|REQUIRED|SHOULD NOT)\\b",
-
-  /** Words in a facilitator row / PR body that answer the form basics. */
-  facilitatorBasics: {
-    free: ["free", "no fees?", "zero[- ]fee", "fee[- ]free", "gasless", "no charge"],
-    paid: ["\\bfee\\b", "fees\\b", "%", "per settlement", "paid tier", "pricing"],
-    noKey: ["no api[- ]?keys?", "without an? api[- ]?key", "key[- ]?less", "no auth", "permissionless", "no account", "no sign[- ]?up"],
-    key: ["api[- ]?key (is )?required", "requires an? api[- ]?key", "api[- ]?key", "bearer", "authentication required", "console"],
-    account: ["account required", "requires an? account", "sign[- ]?up", "register", "console", "dashboard"],
-  },
 
   /** Issue title / body words that classify an issue. Checked in order; several can apply. */
   issueKinds: [

@@ -2,7 +2,7 @@
  * Wire-breaking check. Exports to JSON Schema and diffs, base vs head:
  *   - the Zod schemas (core, SIWx)
  *   - each SDK's own wire types: TS interfaces, Go json-tagged structs, Python pydantic models
- * plus the payment header names. Label: wire-breaking.
+ * plus the payment header names. Label: breaking-wire.
  */
 import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
@@ -32,7 +32,7 @@ const SDK_SOURCE_NAMES: Record<SdkTypeSource, string> = {
   "py-models": "Python pydantic models",
 };
 
-export const LABEL = "wire-breaking";
+export const LABEL = "breaking-wire";
 
 export async function wireCheck(ctx: WireContext): Promise<CheckResult> {
   const findings: Finding[] = [];

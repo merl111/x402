@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { classifyIssue, classifyPr, closesIn, facilitatorBasics, type FileChange } from "../src/triage/classify.ts";
-import { normExt, ownersOf, parseCodeowners, parseSchemeSpec, tableRows, type RepoFacts } from "../src/triage/facts.ts";
+import { classifyIssue, classifyPr, closesIn, type FileChange } from "../src/triage/classify.ts";
+import { normExt, ownersOf, parseCodeowners, parseSchemeSpec, type RepoFacts } from "../src/triage/facts.ts";
 import { overlapGroups } from "../src/triage/overlap.ts";
-import { probeCandidates, summarizeSupported } from "../src/triage/facilitator-probe.ts";
 
 const owners = parseCodeowners(`
 /specs/                                @x402-foundation/core
@@ -19,7 +18,6 @@ const facts: RepoFacts = {
   extensions: new Map([["bazaar", ["specs/extensions"]]]),
   sdkLanguages: new Set(["typescript", "go", "python", "java"]),
   owners,
-  listed: new Map([["facilitator", new Set(["payai"])], ["extension", new Set()], ["sdk", new Set()]]),
 };
 const contributors = new Set(["alice"]);
 const pr = (files: Partial<FileChange>[], extra: Partial<{ title: string; body: string; author: string }> = {}) =>
@@ -43,16 +41,13 @@ describe("triage: facts helpers", () => {
     expect(normExt("extension-offer-and-receipt.md")).toBe(normExt("offer_receipt"));
     expect(normExt("payment-identifier")).toBe(normExt("paymentidentifier"));
   });
-  it("reads listing table rows", () => {
-    expect(tableRows("| Name | Description |\n| --- | --- |\n| [Foo](https://foo.xyz) | a thing |")).toEqual([{ name: "Foo", url: "https://foo.xyz", row: "| [Foo](https://foo.xyz) | a thing |" }]);
-  });
 });
 
 describe("triage: PR tags", () => {
   it("brand-new scheme vs binding of an existing scheme", () => {
     const a = pr([{ path: "specs/schemes/escrow/scheme_escrow.md", added: ["Like exact, but held in escrow"] }]);
     expect(a.tags).toContain("new-scheme");
-    expect(a.route.join()).toMatch(/Erik/);
+    expect(a.route.join()).toMatch(/scheme design review/);
     const b = pr([{ path: "specs/schemes/exact/scheme_exact_sui.md" }]);
     expect(b.tags).toEqual(["scheme-binding"]);
     expect(b.keys).toEqual(["binding:exact/sui"]);
@@ -74,11 +69,10 @@ describe("triage: PR tags", () => {
     expect(t.keys).toContain("sdk:rust");
     expect(pr([{ path: "conformance/vectors.json" }]).tags).not.toContain("new-sdk");
   });
-  it("facilitator listing: duplicates and form basics", () => {
-    const t = pr([{ path: "docs/dev-tools/facilitators.md", status: "M", added: ["| [PayAI](https://payai.network) | again |", "| [Foo Facilitator](https://foo.xyz) | Free, no API key required |"] }]);
-    expect(t.tags).toEqual(["listing-facilitator"]);
-    expect(t.findings.map(f => f.code)).toEqual(["listing-duplicate", "listing-added"]);
-    expect(t.findings[1].message).toMatch(/free: yes, API key: not needed/);
+  it("listing pages point to the community-tools form", () => {
+    const t = pr([{ path: "docs/dev-tools/facilitators.md", status: "M", added: ["| [Foo](https://foo.xyz) | a facilitator |"] }]);
+    expect(t.tags).toEqual(["listing"]);
+    expect(t.route.join()).toMatch(/community-tools/);
   });
   it("CODEOWNERS: new team and first-time owners", () => {
     const t = pr([{ path: ".github/CODEOWNERS", status: "M", added: ["/typescript/packages/mechanisms/foo/ @x402-foundation/foo @newbie"] }], { author: "newbie" });
@@ -116,25 +110,6 @@ describe("triage: overlap", () => {
       { kind: "pr", number: 4, title: "fix(mcp): refuse auto-pay when payment objects disagree", keys: [], refs: [] },
     ]);
     expect(g.map(x => `${x.kind}:${x.items.map(i => i.number).join(",")}`)).toEqual(["binding:1,2", "similar-title:3,4"]);
-  });
-});
-
-describe("triage: facilitator probe helpers", () => {
-  it("picks /supported candidates and skips docs / code hosts", () => {
-    expect(probeCandidates("See https://github.com/foo and `https://facilitator.foo.xyz` and https://docs.foo.xyz")).toEqual([
-      "https://facilitator.foo.xyz/supported",
-      "https://facilitator.foo.xyz/facilitator/supported",
-    ]);
-    expect(probeCandidates("GET https://api.bar.io/x402/supported")[0]).toBe("https://api.bar.io/x402/supported");
-  });
-  it("summarizes a /supported answer", () => {
-    const s = summarizeSupported({ kinds: [{ x402Version: 2, scheme: "exact", network: "eip155:8453" }], signers: { "eip155:*": ["0xabc"] } });
-    expect(s).toMatchObject({ kinds: 1, schemes: ["exact"], networks: ["eip155:8453"], versions: [2], signers: ["0xabc"] });
-    expect(summarizeSupported({ hello: 1 })).toBeUndefined();
-  });
-  it("form basics", () => {
-    expect(facilitatorBasics("Settling needs an API key; fee is gas + 25%")).toEqual({ free: false, apiKey: true });
-    expect(facilitatorBasics("Free public facilitator, no account required")).toEqual({ free: true, apiKey: false, account: false });
   });
 });
 

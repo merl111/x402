@@ -84,7 +84,7 @@ export const isIncomplete = (r: CheckResult) => r.status === "error" || r.status
 /** Labels (as the checks name them) that cannot be ruled out, because their check did not run completely. */
 export function undecidedLabels(results: CheckResult[]): string[] {
   const set = new Set(results.flatMap(r => r.labels));
-  const out = results.filter(isIncomplete).flatMap(r => (r.id === "wire" ? ["wire-breaking", "spec-drift"] : r.id.startsWith("api") ? ["api-breaking"] : []));
+  const out = results.filter(isIncomplete).flatMap(r => (r.id === "wire" ? ["breaking-wire", "spec-drift"] : r.id.startsWith("api") ? ["breaking-api"] : []));
   return [...new Set(out)].filter(l => !set.has(l)).sort();
 }
 

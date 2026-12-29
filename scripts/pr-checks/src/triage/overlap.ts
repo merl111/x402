@@ -1,7 +1,7 @@
 /**
  * Overlap between open PRs and issues: items that share a key (the same
- * scheme × network binding, the same new scheme or extension, the same listing
- * entry, the same new SDK language, the same extension topic) and pairs whose
+ * scheme × network binding, the same new scheme or extension, the same new
+ * SDK language, the same extension topic) and pairs whose
  * titles are very similar.
  */
 import { triageConfig as tc } from "../../triage.config.ts";
@@ -17,7 +17,7 @@ export interface ItemRef {
 
 export interface OverlapGroup {
   key: string;
-  /** binding | scheme | extension | extension-touch | listing | sdk | topic | similar-title | references */
+  /** binding | scheme | extension | extension-touch | sdk | topic | similar-title | references */
   kind: string;
   label: string;
   items: { kind: "pr" | "issue"; number: number }[];
@@ -30,10 +30,6 @@ const KIND_LABEL: Record<string, (rest: string) => string> = {
   scheme: r => `same new scheme: ${r}`,
   extension: r => `same new extension: ${r}`,
   "extension-touch": r => `PRs changing the same extension: ${r}`,
-  listing: r => {
-    const [k, n] = r.split(":");
-    return `same ${k} listing entry: ${n}`;
-  },
   sdk: r => `same new SDK language: ${r}`,
   topic: r => `extension / scheme proposals about "${r}"`,
 };
@@ -74,7 +70,7 @@ export function overlapGroups(items: ItemRef[]): OverlapGroup[] {
     }
   }
 
-  const order = ["binding", "scheme", "extension", "sdk", "listing", "topic", "extension-touch", "similar-title"];
+  const order = ["binding", "scheme", "extension", "sdk", "topic", "extension-touch", "similar-title"];
   return groups.sort((x, y) => order.indexOf(x.kind) - order.indexOf(y.kind) || y.items.length - x.items.length || x.key.localeCompare(y.key));
 }
 

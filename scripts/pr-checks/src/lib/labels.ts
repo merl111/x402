@@ -128,8 +128,8 @@ export interface LabelReason {
 
 /** Which findings set each check label (names as the checks use them, before `cfg.checks`). */
 const CHECK_LABEL_FINDINGS: Record<string, (f: { check?: string; severity: string; code: string }) => boolean> = {
-  "wire-breaking": f => f.check === "wire" && f.severity === "breaking",
-  "api-breaking": f => !!f.check?.startsWith("api") && f.severity === "breaking",
+  "breaking-wire": f => f.check === "wire" && f.severity === "breaking",
+  "breaking-api": f => !!f.check?.startsWith("api") && f.severity === "breaking",
   "spec-drift": f => f.check === "wire" && f.code === "wire-change-without-spec",
   "touches-signing": f => f.check === "signing" && f.severity !== "info",
   "new-scheme": f => f.check === "inventory" && f.code === "new-scheme",

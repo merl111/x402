@@ -3,7 +3,7 @@
  * declarations at base and head, run API Extractor on each `exports` entry
  * point, and diff the reports.
  *
- * Speed (see README, "TypeScript API check"):
+ * Speed:
  *   - Declarations come from `tsc --emitDeclarationOnly` per package (about 2 s)
  *     instead of the package's full tsup build with its d.ts rollup (about 20 s).
  *     PR_CHECKS_TS_BUILD=full restores the tsup build; a package whose fast emit
@@ -12,6 +12,10 @@
  *   - API Extractor runs once per package and side for all entry points.
  *   - Base reports are cached per package (see BaseCache), and CI fills the
  *     cache on every push to main, so a PR usually builds only its own side.
+ *     PR_CHECKS_NO_CACHE=1 ignores it.
+ *   - PR_CHECKS_TSC_NOCHECK=1 passes --noCheck to tsc: faster, but an unresolved
+ *     import silently becomes `any`.
+ *   - PR_CHECKS_TS_JOBS limits the API Extractor processes.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";

@@ -1,8 +1,7 @@
 /**
  * What exists on the base branch, read once per triage run: scheme names,
- * scheme × network specs, extensions, SDK languages, CODEOWNERS rules and the
- * names already in the docs listings. Classification compares PRs and issues
- * against these facts.
+ * scheme × network specs, extensions, SDK languages and CODEOWNERS rules.
+ * Classification compares PRs and issues against these facts.
  */
 import picomatch from "picomatch";
 import { git } from "../lib/git.ts";
@@ -30,8 +29,6 @@ export interface RepoFacts {
   /** top-level SDK directories (typescript, go, python, java) */
   sdkLanguages: Set<string>;
   owners: OwnerRule[];
-  /** normalized product names already in each listing file */
-  listed: Map<string, Set<string>>;
 }
 
 export const normScheme = (s: string) => s.toLowerCase().replace(/_/g, "-");
@@ -44,12 +41,6 @@ export const normExt = (s: string) =>
     .replace(/[-_](extension|ext)$/, "")
     .replace(/\band\b/g, "")
     .replace(/[^a-z0-9]/g, "");
-export const normName = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/\b(x402|facilitator|sdk|the|labs?|inc|network)\b/g, "")
-    .replace(/[^a-z0-9]/g, "");
-
 /** Parse a scheme spec path into scheme and network (network is undefined for the scheme's base spec). */
 export function parseSchemeSpec(p: string): { scheme: string; network?: string; misplaced?: boolean } | undefined {
   const m = p.match(/^specs\/schemes\/([^/]+)\/scheme_([^/]+)\.md$/);
@@ -130,20 +121,6 @@ export function ownersOf(rules: OwnerRule[], p: string): string[] {
   return [];
 }
 
-/** Markdown table rows → first cell's link text and URL. */
-export function tableRows(md: string): { name: string; url?: string; row: string }[] {
-  const out: { name: string; url?: string; row: string }[] = [];
-  for (const line of md.split("\n")) {
-    const t = line.trim();
-    if (!t.startsWith("|") || /^\|\s*-{2,}/.test(t) || /^\|\s*Name\s*\|/i.test(t)) continue;
-    const first = t.split("|")[1]?.trim() ?? "";
-    const link = first.match(/^\[([^\]]+)\]\(([^)]+)\)/);
-    const name = (link ? link[1] : first).trim();
-    if (name) out.push({ name, url: link?.[2], row: t });
-  }
-  return out;
-}
-
 export function loadFacts(repo: string, ref: string): RepoFacts {
   const sha = git(repo, "rev-parse", `${ref}^{commit}`).trim();
   const files = new Set(git(repo, "ls-tree", "-r", "--name-only", sha).split("\n").filter(Boolean));
@@ -157,7 +134,6 @@ export function loadFacts(repo: string, ref: string): RepoFacts {
     extensions: new Map(),
     sdkLanguages: new Set(),
     owners: [],
-    listed: new Map(),
   };
   for (const f of files) {
     const s = parseSchemeSpec(f);
@@ -176,10 +152,5 @@ export function loadFacts(repo: string, ref: string): RepoFacts {
     if (f.includes("/") && tc.sdkLanguageDirs.includes(top)) facts.sdkLanguages.add(top);
   }
   if (files.has(".github/CODEOWNERS")) facts.owners = parseCodeowners(git(repo, "show", `${sha}:.github/CODEOWNERS`));
-  for (const [kind, file] of Object.entries(tc.listings)) {
-    const names = new Set<string>();
-    if (files.has(file)) for (const r of tableRows(git(repo, "show", `${sha}:${file}`))) names.add(normName(r.name));
-    facts.listed.set(kind, names);
-  }
   return facts;
 }
