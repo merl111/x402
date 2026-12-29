@@ -124,7 +124,7 @@ export function toMarkdown(r: Report, maxPerCheck = 40, repoSlug = "x402-foundat
   out.push("## x402 PR checks");
   out.push("");
   out.push(
-    `Compared \`${r.base}\` (${r.baseSha.slice(0, 9)}) to \`${r.head}\` (${r.headSha.slice(0, 9)}), ${r.changedFiles} changed files.`,
+    `Compared \`${r.base}\` (${r.baseSha.slice(0, 9)}) to \`${r.head}\` (${r.headSha.slice(0, 9)}), ${r.changedFiles} changed file${r.changedFiles === 1 ? "" : "s"}.`,
   );
   out.push("");
   if (r.skipped) {
@@ -132,7 +132,7 @@ export function toMarkdown(r: Report, maxPerCheck = 40, repoSlug = "x402-foundat
     out.push("");
     if (!r.results.length) return out.join("\n");
   }
-  out.push(r.labels.length ? `**Labels:** ${r.labels.map(l => `\`${l}\``).join(" ")}` : "**Labels:** none");
+  out.push(r.labels.length ? `**Labels from these checks:** ${r.labels.map(l => `\`${l}\``).join(" ")}` : "**Labels from these checks:** none");
   out.push("");
   const incomplete = r.results.filter(isIncomplete);
   if (incomplete.length) {
@@ -143,7 +143,9 @@ export function toMarkdown(r: Report, maxPerCheck = 40, repoSlug = "x402-foundat
   out.push("|---|---|---|---|---|");
   for (const c of r.results) {
     const n = (s: Severity) => c.findings.filter(f => f.severity === s).length;
-    out.push(`| ${c.title} | ${c.status} | ${n("breaking")} | ${n("review")} | ${n("info")} |`);
+    // "ok" next to a review count reads like nothing to look at.
+    const status = c.status === "ok" && n("review") ? "review" : c.status;
+    out.push(`| ${c.title} | ${status} | ${n("breaking")} | ${n("review")} | ${n("info")} |`);
   }
   for (const c of r.results) {
     if (!c.findings.length && !c.note) continue;
@@ -168,7 +170,8 @@ export function toMarkdown(r: Report, maxPerCheck = 40, repoSlug = "x402-foundat
       for (const g of shown) {
         const f = g[0];
         const link = (x: Finding) => (x.file ? `[\`${sourceLabel(x)}\`](${sourceUrl(repoSlug, r, x)})` : `\`${x.location}\``);
-        const more = g.length > 1 ? ` _(also at ${g.length - 1} other location${g.length > 2 ? "s" : ""}: ${g.slice(1, 4).map(link).join(", ")}${g.length > 4 ? ", …" : ""})_` : "";
+        const others = [...new Set(g.map(link))].filter(l => l !== link(f));
+        const more = others.length ? ` _(also at ${others.length} other location${others.length > 1 ? "s" : ""}: ${others.slice(0, 3).join(", ")}${others.length > 3 ? ", …" : ""})_` : "";
         const where = f.file ? ` (${link(f)})` : "";
         out.push(`- **${f.severity}** \`${c.id}\` › \`${f.code}\` \`${f.location}\`: ${escapeMd(f.message)}${where}${more}`);
       }

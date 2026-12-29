@@ -7,7 +7,7 @@
  *   tsx src/ci/label.ts --stage paths  --pr N [--dry-run]
  *       area labels from the PR's changed files (synced), and the
  *       commit-signing check: `unverified` label plus a sticky comment while
- *       any commit is unverified; exits 1 then.
+ *       any commit is unverified (removed again once all are verified); exits 1 then.
  *       Also the checks that only read git (touches-signing, new-scheme,
  *       new-mechanism), and `needs-rebase` plus a comment to the author while the PR has
  *       merge conflicts (removed again, with the comment, once it merges).
@@ -122,6 +122,12 @@ function stickyComment(pr: number, marker: string, body: string) {
   else write(`#${pr}: add comment (${marker})`, ["api", "-X", "POST", `repos/${slug}/issues/${pr}/comments`, "--input", "-"], payload);
 }
 
+/** Delete the bot comment that contains `marker`, if there is one. */
+function removeSticky(pr: number, marker: string) {
+  const c = ghList(`repos/${slug}/issues/${pr}/comments?per_page=100`).find(x => x.user?.type === "Bot" && typeof x.body === "string" && x.body.includes(marker));
+  if (c) write(`#${pr}: delete comment ${c.id} (${marker})`, ["api", "-X", "DELETE", `repos/${slug}/issues/comments/${c.id}`]);
+}
+
 function prNumber(raw: string | undefined): number {
   const n = Number(String(raw ?? "").trim());
   if (!Number.isInteger(n) || n <= 0) throw new Error(`not a PR number: ${JSON.stringify(raw)}`);
@@ -168,6 +174,7 @@ function stagePaths(): number {
   }
 
   if (!unverified.length) {
+    removeSticky(pr, u.marker);
     console.log(`#${pr}: all ${commits.length} commits are verified`);
     return trusted ? 0 : 1;
   }
@@ -258,8 +265,7 @@ function syncRebase(pr: number, author: string | undefined, base: string, ok: bo
   }
   if (has) {
     write(`#${pr}: remove label ${r.label}`, ["api", "-X", "DELETE", `repos/${slug}/issues/${pr}/labels/${encodeURIComponent(r.label)}`]);
-    const c = ghList(`repos/${slug}/issues/${pr}/comments?per_page=100`).find(x => x.user?.type === "Bot" && typeof x.body === "string" && x.body.includes(r.marker));
-    if (c) write(`#${pr}: delete comment ${c.id} (${r.marker})`, ["api", "-X", "DELETE", `repos/${slug}/issues/comments/${c.id}`]);
+    removeSticky(pr, r.marker);
   }
 }
 

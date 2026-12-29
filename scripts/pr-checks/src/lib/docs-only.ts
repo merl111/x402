@@ -26,5 +26,5 @@ export function docsOnlyPlan(files: ChangedFile[], checks: string[]): { run: str
   if (!isDocsOnly(files)) return { run: checks, skipped: [] };
   const skipped = checks.filter(c => API_CHECKS.includes(c));
   const run = checks.filter(c => !skipped.includes(c));
-  return { run, skipped, reason: skipped.length ? `only Markdown/MDX changed (${files.length} files): API checks skipped` : undefined };
+  return { run, skipped, reason: skipped.length ? `only Markdown/MDX changed (${files.length} file${files.length === 1 ? "" : "s"}): API checks skipped` : undefined };
 }
