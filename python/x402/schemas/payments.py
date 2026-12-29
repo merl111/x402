@@ -33,7 +33,7 @@ class ResourceInfo(BaseX402Model):
     """
 
     url: str
-    description: str | None = None
+    description: str
     mime_type: str | None = None
     service_name: str | None = None
     tags: list[str] | None = None
