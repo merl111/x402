@@ -120,8 +120,8 @@ const files = changedFiles(repo, baseSha, headSha);
 log(`x402-pr-checks: ${values.base} (${baseSha.slice(0, 9)}) -> ${values.head} (${headSha.slice(0, 9)}), ${files.length} changed files`);
 
 const plan = values.force ? { run: [...checks], skipped: [] as string[], reason: undefined } : docsOnlyPlan(files, [...checks]);
-const skipped = plan.reason ? `${plan.reason}; --force runs them anyway` : undefined;
-if (skipped) log(`  skipped: ${skipped}`);
+const skipped = plan.reason;
+if (skipped) log(`  skipped: ${skipped} (--force runs them anyway)`);
 const trees = new Worktrees(repo, workDir);
 const results: CheckResult[] = [];
 
@@ -135,7 +135,11 @@ async function timed(id: string, title: string, fn: () => Promise<CheckResult> |
     r = errored(id, title, e);
   }
   r.durationMs = Date.now() - t;
-  for (const f of r.findings) f.check = r.id;
+  for (const f of r.findings) {
+    f.check = r.id;
+    // Tool output names files in the worktrees: show them as paths in the repo.
+    for (const side of ["base", "head"]) f.message = f.message.replaceAll(path.join(workDir, side) + path.sep, "");
+  }
   log(`  ${r.status} (${r.findings.length} findings, ${(r.durationMs / 1000).toFixed(1)}s)`);
   results.push(r);
 }

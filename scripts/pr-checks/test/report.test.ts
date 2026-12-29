@@ -30,3 +30,11 @@ it("the report uses words for the status, no icons", () => {
   expect(r).toMatch(/\| ok \|[^]*\| incomplete \|[^]*\| flagged \|[^]*\| error \|/);
   expect(r).not.toMatch(/\p{Extended_Pictographic}/u);
 });
+
+it("the report counts and links each place once", () => {
+  const f = (location: string, line: number): Finding => ({ severity: "review", code: "field-added", location, message: "added", file: "a.ts", line });
+  const r = md([api([f("A", 1), f("B", 1), f("C", 2)])]);
+  expect(r).toContain("1 changed file.");
+  expect(r).toMatch(/also at 1 other location: \[`a.ts:2`\]/);
+  expect(r).toContain("| API: Go (apidiff) | review | 0 | 3 | 0 |");
+});

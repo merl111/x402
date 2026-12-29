@@ -74,7 +74,7 @@ These are all the labels set on PRs. The rules are in `pr-checks.config.ts → l
 | `spec-drift` | the wire format changed, even additively, and nothing under `specs/` did |
 | `touches-signing`, `new-scheme`, `new-mechanism` | see [Checks](#checks) |
 | `needs-rebase` | the PR conflicts with its base. The author gets a comment; both go away once it merges cleanly. |
-| `unverified` | a commit is not verified. The author gets a comment and the job fails. |
+| `unverified` | a commit is not verified. The author gets a comment and the job fails; label and comment go away once all commits are verified. |
 
 ## Triage
 
