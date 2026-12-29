@@ -142,7 +142,7 @@ func (p *PaymentRequired) UnmarshalJSON(data []byte) error {
 type ResourceInfo struct {
 	URL         string   `json:"url"`
 	Description string   `json:"description,omitempty"`
-	MimeType    string   `json:"mimeType,omitempty"`
+	MimeType    string   `json:"contentType,omitempty"`
 	ServiceName string   `json:"serviceName,omitempty"`
 	Tags        []string `json:"tags,omitempty"`
 	IconUrl     string   `json:"iconUrl,omitempty"`
