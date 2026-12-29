@@ -11,12 +11,11 @@ In CI only the checks run, one PR at a time (see [CI](#ci)). Checking all open P
 
 ## Checking all open PRs locally
 
-Needs Node 22, pnpm, an authenticated `gh` (only read calls), Go and `uv`. Install bubblewrap (`bwrap`) too: the checks run PR code, and `batch.ts` runs each PR in a sandbox when `bwrap` is on the PATH (see [Security](#security)).
+Needs Node 22, pnpm, an authenticated `gh` (only read calls), Go and `uv`. The first run builds the two Go tools into `.tools/bin`; without them the Go checks end as `incomplete`. Install bubblewrap (`bwrap`) too: the checks run PR code, and `batch.ts` runs each PR in a sandbox when `bwrap` is on the PATH (see [Security](#security)).
 
 ```bash
 cd scripts/pr-checks
 pnpm install
-GOBIN=$PWD/.tools/bin go install golang.org/x/exp/cmd/apidiff@latest
 
 # A separate clone: every open PR head is fetched into it as refs/x402-pr-checks/pr/N.
 # Without ./repo the tools use the x402 checkout they live in.

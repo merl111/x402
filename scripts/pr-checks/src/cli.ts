@@ -33,6 +33,7 @@ import { pythonApiCheck } from "./checks/api/python.ts";
 import type { ApiContext } from "./checks/api/types.ts";
 import { docsOnlyPlan } from "./lib/docs-only.ts";
 import { IN_SANDBOX, haveBwrap, sandboxCommand } from "./lib/sandbox.ts";
+import { ensureGoTools, needsGoTools } from "./lib/go-tools.ts";
 import { spawnSync } from "node:child_process";
 
 const toolRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -63,6 +64,11 @@ if (values.help) {
     "usage: tsx src/cli.ts [--repo PATH] [--base REF] [--head REF] [--checks wire,api,signing] [--out DIR] [--fail-on breaking|review|never] [--keep-worktrees]",
   );
   process.exit(0);
+}
+
+// Before the sandbox, which cannot write to .tools/. batch.ts does it once for all its runs.
+if (!process.env[IN_SANDBOX] && !process.env.PR_CHECKS_GO_TOOLS_DONE && !values["warm-ts-cache"] && needsGoTools(values.checks!.split(",").map(s => s.trim()))) {
+  for (const p of ensureGoTools(toolRoot)) console.error(`WARNING: ${p}`);
 }
 
 if (values.sandbox && !process.env[IN_SANDBOX]) {

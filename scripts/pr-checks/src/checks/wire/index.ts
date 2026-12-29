@@ -66,7 +66,7 @@ export async function wireCheck(ctx: WireContext): Promise<CheckResult> {
   let sources = affectedSources(ctx.files, ctx.config.wire.sdkTypes);
   if (sources.includes("go-types") && !haveGo()) {
     sources = sources.filter(s => s !== "go-types");
-    notes.push("Go toolchain not found on PATH: Go structs not checked");
+    findings.push({ severity: "review", code: "schema-export-failed", location: "go-types", message: "no Go toolchain on PATH: Go structs not checked" });
   }
   if (sources.length) {
     const baseTree = ctx.trees.checkout("base", ctx.baseSha);

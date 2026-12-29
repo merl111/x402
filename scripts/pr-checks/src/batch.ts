@@ -31,7 +31,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { config } from "../pr-checks.config.ts";
-import { git, haveGo, run } from "./lib/git.ts";
+import { git, run } from "./lib/git.ts";
+import { ensureGoTools, needsGoTools } from "./lib/go-tools.ts";
 import type { Report } from "./lib/report.ts";
 import { renderHtml, type PrEntry } from "./html.ts";
 import { checkLabels, labelReasons, networksAt, pathLabels, pathRules } from "./lib/labels.ts";
@@ -85,9 +86,10 @@ function toolHash(): string {
   for (const f of ["pr-checks.config.ts", "pnpm-lock.yaml"]) h.update(readFileSync(path.join(toolRoot, f)));
   return h.digest("hex").slice(0, 16);
 }
-// Results made without a Go toolchain are re-done once Go is back.
-const cacheKey = `${checkKey}@${toolHash()}${haveGo() ? "" : "+nogo"}`;
-if (!haveGo()) console.error("WARNING: no Go toolchain on PATH: Go API and Go struct checks are skipped");
+const goProblems = !values["html-only"] && needsGoTools(checkKey.split(",")) ? ensureGoTools(toolRoot) : [];
+for (const p of goProblems) console.error(`WARNING: ${p}`);
+// Results made without the Go tools are re-done once they are there.
+const cacheKey = `${checkKey}@${toolHash()}${goProblems.length ? "+nogo" : ""}`;
 mkdirSync(path.join(outDir, "prs"), { recursive: true });
 
 interface GhPr {
@@ -237,7 +239,7 @@ function checkPr(p: GhPr, workDir: string): Promise<{ code: number | null; outpu
         "--quiet",
         ...(sandbox ? ["--sandbox"] : []),
       ],
-      { cwd: toolRoot, env: { ...process.env, PR_CHECKS_TS_JOBS: aeJobs }, stdio: ["ignore", "pipe", "pipe"] },
+      { cwd: toolRoot, env: { ...process.env, PR_CHECKS_TS_JOBS: aeJobs, PR_CHECKS_GO_TOOLS_DONE: "1" }, stdio: ["ignore", "pipe", "pipe"] },
     );
     let stdout = "";
     let stderr = "";

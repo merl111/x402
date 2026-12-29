@@ -24,11 +24,9 @@ export async function goApiCheck(ctx: ApiContext, files: ChangedFile[]): Promise
     );
     if (!relevant) continue;
     touched++;
-    if (!haveGo()) {
-      return { id: "api-go", title, status: "skipped", labels: [], findings: [], note: "Go toolchain not found on PATH: Go API not checked" };
-    }
-    if (!apidiff) {
-      return { id: "api-go", title, status: "skipped", labels: [], findings: [], note: "apidiff not found: go install golang.org/x/exp/cmd/apidiff@latest (or set PR_CHECKS_APIDIFF)" };
+    if (!haveGo() || !apidiff) {
+      findings.push({ severity: "review", code: "apidiff-failed", location: mod.dir, message: haveGo() ? "apidiff is not installed (see the warnings at the start of the run, or set PR_CHECKS_APIDIFF)" : "no Go toolchain on PATH" });
+      continue;
     }
 
     const baseDir = ctx.trees.checkout("base", ctx.baseSha);
