@@ -139,6 +139,7 @@ The `ResourceInfo` object contains:
 | `serviceName`   | `string`        | Optional | Human-readable name of the service hosting the resource. Printable ASCII, max 32 characters.                         |
 | `tags`          | `array[string]` | Optional | Topical tags for the service, used for discovery filtering. Max 5 entries; each printable ASCII, max 32 characters.  |
 | `iconUrl`       | `string`        | Optional | Absolute `https`/`http` URL to an icon representing the service. Max 2048 characters.                               |
+| `language`      | `string`        | Optional | Language of the resource. Max 16 characters.                                                                        |
 
 The `Extensions` object is a key-value map where each key is an extension identifier and each value follows a standardized structure:
 

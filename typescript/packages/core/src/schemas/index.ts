@@ -92,6 +92,11 @@ export const ResourceInfoSchema = z.object({
     .max(2048)
     .nullish()
     .transform(v => v ?? undefined),
+  language: z
+    .string()
+    .max(16)
+    .nullish()
+    .transform(v => v ?? undefined),
 });
 export type ResourceInfo = z.infer<typeof ResourceInfoSchema>;
 
