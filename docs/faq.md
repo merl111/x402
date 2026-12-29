@@ -6,7 +6,7 @@ title: "FAQ"
 
 #### What _is_ x402 in a single sentence?
 
-x402 is an open‑source protocol that turns the dormant HTTP `402 Payment Required` status code into a fully‑featured, onchain payment layer for APIs, websites, and autonomous agents.
+x402 is an open‑source protocol that turns the dormant HTTP `402 Payment Required` status code into a fully‑featured, onchain payment layer for APIs, websites, apps, and autonomous agents.
 
 **Is x402 a CDP Product?**
 
