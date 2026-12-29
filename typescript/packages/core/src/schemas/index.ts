@@ -109,7 +109,7 @@ export const PaymentRequirementsV1Schema = z.object({
   maxAmountRequired: NonEmptyString,
   resource: NonEmptyString, // URL string in V1
   description: z.string(),
-  mimeType: z.string().optional(),
+  mimeType: z.string(),
   outputSchema: Any.optional().nullable(),
   payTo: NonEmptyString,
   maxTimeoutSeconds: z.number().positive(),

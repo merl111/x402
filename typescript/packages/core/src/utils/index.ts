@@ -40,7 +40,7 @@ export function numberToDecimalString(n: number): string {
  * @param money - The money string to parse
  * @returns The cleaned decimal substring (no `$`, no ticker)
  */
-export function parseMoneyString(money: string): string {
+function parseMoneyString(money: string): string {
   const cleaned = money.replace(/^\$/, "").trim();
   if (!/^\d+(?:\.\d+)?$/.test(cleaned) || /[eE]/.test(cleaned)) {
     throw new Error(`Invalid money format: ${money}`);
