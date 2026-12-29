@@ -1,3 +1,5 @@
+// Trial comment.
+
 package x402
 
 import (
@@ -239,6 +241,11 @@ func DeepEqual(a, b interface{}) bool {
 	bNormJSON, _ := json.Marshal(bNorm)
 
 	return string(aNormJSON) == string(bNormJSON)
+}
+
+// ParseNetwork parses a network string into Network type
+func ParseNetwork(s string) Network {
+	return Network(s)
 }
 
 // IsWildcardNetwork checks if network is a wildcard pattern
