@@ -66,3 +66,5 @@ Ready to build? Start here:
 - [Explore Core Concepts](/core-concepts/http-402)
 - [Batch settlement](/schemes/batch-settlement) (EVM micropayments / batched redemption)
 - [Join our community on Slack](http://slack.x402.org/)
+
+Trial line for the unsigned round.
