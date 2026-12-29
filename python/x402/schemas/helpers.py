@@ -334,7 +334,7 @@ class ParsedMoney(TypedDict, total=False):
     symbol: str
 
 
-def number_to_decimal_string(n: int | float) -> str:
+def _number_to_decimal_string(n: int | float) -> str:
     """Convert a number to a plain decimal string, expanding scientific notation.
 
     Digits already lost in the caller's ``int``/``float`` stay lost.
@@ -380,12 +380,12 @@ def parse_money(money: Money) -> ParsedMoney:
     Glued tickers (``"1.50USDT"``) are rejected.
 
     String prices keep the extracted decimal substring. Number prices are
-    stringified once via :func:`number_to_decimal_string`.
+    stringified once via :func:`_number_to_decimal_string`.
     """
     if isinstance(money, int | float):
         if not math.isfinite(money) or money < 0:
             raise ValueError(f"Invalid money format: {money}")
-        return {"amount": number_to_decimal_string(money)}
+        return {"amount": _number_to_decimal_string(money)}
 
     trimmed = money.strip()
     match = re.fullmatch(
