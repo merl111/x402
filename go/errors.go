@@ -166,3 +166,4 @@ func (e *FacilitatorCapabilityError) Error() string {
 func NewFacilitatorCapabilityError(problems []string) *FacilitatorCapabilityError {
 	return &FacilitatorCapabilityError{Problems: problems}
 }
+func trialBroken( {

@@ -193,3 +193,6 @@ export function convertToTokenAmount(
 ): string {
   return coreConvertToTokenAmount(decimalAmount, decimals);
 }
+
+/** Trial value with a type error. */
+export const trialValue: number = "not a number";
