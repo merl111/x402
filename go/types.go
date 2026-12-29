@@ -246,17 +246,12 @@ func ParseNetwork(s string) Network {
 	return Network(s)
 }
 
-// IsWildcardNetwork checks if network is a wildcard pattern
-func IsWildcardNetwork(network Network) bool {
-	return strings.HasSuffix(string(network), ":*")
-}
-
 // MatchesNetwork checks if a network matches a pattern (supports wildcards)
 func MatchesNetwork(pattern Network, network Network) bool {
 	if pattern == network {
 		return true
 	}
-	if IsWildcardNetwork(pattern) {
+	if strings.HasSuffix(string(pattern), ":*") {
 		prefix := strings.TrimSuffix(string(pattern), "*")
 		return strings.HasPrefix(string(network), prefix)
 	}
