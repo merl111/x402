@@ -246,7 +246,7 @@ func ParseNetwork(s string) Network {
 	return Network(s)
 }
 
-// MatchesNetwork checks if a network matches a pattern (supports wildcards)
+// MatchesNetwork checks if a network matches a pattern (supports wildcards).
 func MatchesNetwork(pattern Network, network Network) bool {
 	if pattern == network {
 		return true
