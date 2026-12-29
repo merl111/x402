@@ -57,15 +57,6 @@ const (
 // single automatic settle retry (see settleWithPendingRetry in server.go).
 const ErrSettlementPending = "settlement_pending"
 
-// NewPaymentError creates a new payment error
-func NewPaymentError(code, message string, details map[string]interface{}) *PaymentError {
-	return &PaymentError{
-		Code:    code,
-		Message: message,
-		Details: details,
-	}
-}
-
 // VerifyError represents a payment verification failure
 // All verification failures (business logic and system errors) are returned as errors
 type VerifyError struct {
