@@ -153,4 +153,4 @@ function findApidiff(ctx: ApiContext): string | undefined {
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const truncate = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
-const tail = (r: { stdout: string; stderr: string }) => (r.stderr || r.stdout).trim().split("\n").slice(-5).join(" | ").slice(0, 600);
+const tail = (r: { stdout: string; stderr: string }) => [...new Set((r.stderr || r.stdout).trim().split("\n").map(l => l.trim()))].slice(-5).join(" | ").slice(0, 600);
