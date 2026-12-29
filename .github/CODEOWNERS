@@ -50,6 +50,7 @@
 #    Listed BEFORE network sections so per-network publish workflows override.
 # ─────────────────────────────────────────────────────────────────────────────
 /.github/                                  @x402-foundation/core
+/scripts/pr-checks/                        @x402-foundation/core
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 4. TypeScript shared monorepo config

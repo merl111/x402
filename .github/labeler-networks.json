@@ -1,5 +1,5 @@
 {
-  "_comment": "Edit networks below, then run: python3 scripts/generate-labeler-networks.py",
+  "_comment": "Network labels: edit the list below. Read by scripts/pr-checks (labels.networksFile); a mechanism directory also counts as a network.",
   "networks": [
     "aptos",
     "avm",
